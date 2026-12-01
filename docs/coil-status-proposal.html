@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코일 상태 개선 제안</title>
+<style>/* layout: one column of numbered diagram sections on a cool steel ground; four semantic hues carry meaning everywhere */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --ink:#16202b; --muted:#566473; --line:#cfd6dd; --line-strong:#8e9aa7;
+  --step:#0b7a68; --step-bg:#d9f1ea; --attr:#2a66ad; --attr-bg:#e1ecf9; --hold:#a8690a; --hold-bg:#fdecc4; --ent:#6748b5; --ent-bg:#ebe5fa;
+  --warn:#c93a24; --warn-bg:#fbe3dd; --loop:#b3475c;
+  --lg-raw:#cfe2f7; --lg-grn:#d6ecd0; --lg-pnk:#f8d5da; --band:#e4e9ee; --lane:#f7f9fb;
+  --sans:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"D2Coding",monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#10151a; --surface:#182029; --ink:#e7ecf1; --muted:#9daab7; --line:#2e3a46; --line-strong:#617080;
+  --step:#4fd0b6; --step-bg:#0f3a33; --attr:#7fb2ee; --attr-bg:#14304f; --hold:#f0b955; --hold-bg:#45310a; --ent:#b39cf2; --ent-bg:#2b2250;
+  --warn:#ff7b63; --warn-bg:#4a1c14; --loop:#f08ea0;
+  --lg-raw:#1b3552; --lg-grn:#1f3d24; --lg-pnk:#4b2530; --band:#161d25; --lane:#141b22; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#10151a; --surface:#182029; --ink:#e7ecf1; --muted:#9daab7; --line:#2e3a46; --line-strong:#617080;
+  --step:#4fd0b6; --step-bg:#0f3a33; --attr:#7fb2ee; --attr-bg:#14304f; --hold:#f0b955; --hold-bg:#45310a; --ent:#b39cf2; --ent-bg:#2b2250;
+  --warn:#ff7b63; --warn-bg:#4a1c14; --loop:#f08ea0;
+  --lg-raw:#1b3552; --lg-grn:#1f3d24; --lg-pnk:#4b2530; --band:#161d25; --lane:#141b22; color-scheme:dark }
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-text-size-adjust:100%}
+.wrap{max-width:1310px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{padding-block:40px 24px}
+.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.08em;color:var(--muted)}
+h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:10px 0 22px;font-size:17px;max-width:46em;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;max-width:900px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+.kpi b{font:700 30px/1.1 var(--mono);font-variant-numeric:tabular-nums;color:var(--step)}
+.kpi b span{color:var(--muted);font-weight:400}
+.kpi p{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.key{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.key .note{font-size:13px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px 5px 5px;border-radius:7px;border:1px solid;font-size:13px;line-height:1.35;min-width:0}
+.chip i{font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;color:var(--surface);white-space:nowrap}
+.chip.step{background:var(--step-bg);border-color:var(--step)} .chip.step i{background:var(--step)}
+.chip.attr{background:var(--attr-bg);border-color:var(--attr)} .chip.attr i{background:var(--attr)}
+.chip.hold{background:var(--hold-bg);border-color:var(--hold)} .chip.hold i{background:var(--hold)}
+.chip.ent{background:var(--ent-bg);border-color:var(--ent)} .chip.ent i{background:var(--ent)}
+.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-block:1px solid var(--line)}
+.toc .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:8px}
+.toc a{flex:none;font-size:13px;color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.toc a:hover,.toc a:focus-visible{background:var(--surface);color:var(--ink);outline:none;box-shadow:0 0 0 1px var(--line-strong)}
+section{padding-block:36px 8px;scroll-margin-top:48px}
+h2{display:flex;align-items:baseline;gap:12px;margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+h2 span{flex:none;font:700 13px/1 var(--mono);color:var(--surface);background:var(--ink);border-radius:5px;padding:5px 8px}
+h3{margin:22px 0 8px;font-size:15px}
+.sub{margin:0 0 14px;color:var(--muted);max-width:70em}
+figure{margin:0 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+.scroll{overflow-x:auto;padding:12px}
+figcaption,.cap{font-size:13px;color:var(--muted);padding:0 14px 12px;margin:0}
+.cap{padding:8px 2px 14px}
+svg.dg{display:block;max-width:none;height:auto;font-family:var(--sans)}
+.dg .n{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.2}
+.dg .n.lraw{fill:var(--lg-raw)} .dg .n.lgrn{fill:var(--lg-grn)} .dg .n.lpnk{fill:var(--lg-pnk)} .dg .n.lwht{fill:var(--surface)}
+.dg .n.step{fill:var(--step-bg);stroke:var(--step)} .dg .n.attr{fill:var(--attr-bg);stroke:var(--attr)} .dg .n.hold{fill:var(--hold-bg);stroke:var(--hold)} .dg .n.ent{fill:var(--ent-bg);stroke:var(--ent)}
+.dg .n.new{stroke-width:2.4;stroke-dasharray:6 3}
+.dg .n.endn{fill:var(--band);stroke:var(--ink);stroke-width:1.6}
+.dg .n.ghost,.dg .n.ref{fill:none;stroke-dasharray:4 3}
+.dg .n.ref{stroke:var(--step)}
+.dg .n.db{fill:var(--band);stroke:var(--ink)}
+.dg .n.dia{fill:var(--surface)}
+.dg .n.warnb{fill:var(--warn-bg);stroke:var(--warn)}
+.dg .n.badge{fill:var(--step-bg);stroke:var(--step)} .dg .n.badge.hot{fill:var(--warn-bg);stroke:var(--warn)}
+.dg .t{font-size:11.5px;fill:var(--ink)} .dg .tc{font:600 12px var(--mono);fill:var(--ink)}
+.dg .tl{font-size:12px;font-weight:700;fill:var(--ink)} .dg .tl2{font-size:11px;fill:var(--muted)} .dg .tn{font-size:12px;fill:var(--muted)}
+.dg .tll{font-size:11px;fill:var(--loop);font-weight:600} .dg .twarn{font-size:12px;fill:var(--warn);font-weight:700}
+.dg .bl{font-size:11.5px;font-weight:700;fill:var(--muted)}
+.dg .band{fill:var(--band)} .dg .grp{fill:none;stroke:var(--line-strong);stroke-dasharray:7 4} .dg .lane{fill:var(--lane);stroke:var(--line)}
+.dg .a{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linejoin:round}
+.dg .a.loop{stroke:var(--loop)} .dg .a.soft{stroke:var(--muted);stroke-width:1.1} .dg .a.dash{stroke-dasharray:4 3}
+.dg .ahp{fill:var(--line-strong)} .dg .ahpl{fill:var(--loop)} .dg .ahps{fill:var(--muted)}
+.dg .dot{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5} .dg .dot.end{stroke:var(--ink);stroke-width:3.5}
+.dg .pm{fill:var(--warn)} .dg .pmt{font:700 11px var(--mono);fill:#fff}
+.dg .grid{stroke:var(--line);stroke-width:1} .dg .sep{stroke:var(--line-strong);stroke-dasharray:3 3}
+.dg .gap{fill:none;stroke:var(--warn);stroke-dasharray:4 3}
+.dg .coil{color:var(--ink)} .dg .cf{fill:var(--surface);stroke:currentColor;stroke-width:2;stroke-linejoin:round} .dg .cb{stroke-width:3.2}
+.dg .cs{fill:none;stroke:currentColor;stroke-width:2} .dg .cl{fill:none;stroke:currentColor;stroke-width:1}
+.dg .ce{fill:var(--band);stroke:currentColor;stroke-width:2} .dg .ce2{fill:var(--line);stroke:currentColor;stroke-width:1}
+.dg .ctag{fill:var(--hold-bg);stroke:currentColor;stroke-width:1.6}
+.legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px}
+.legend li{display:flex;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.legend li>div{min-width:0} .legend p{margin:2px 0 0;font-size:13px;color:var(--muted)} .legend .fix{color:var(--step);font-weight:600}
+.pmh{flex:none;width:22px;height:22px;border-radius:50%;background:var(--warn);color:#fff;font:700 12px/22px var(--mono);text-align:center}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.ex{display:grid;grid-template-columns:minmax(0,150px) 34px minmax(0,1fr);align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.exl{border:1.2px solid var(--line-strong);border-radius:8px;padding:10px;text-align:center;min-width:0}
+.exl b{display:block;font:700 20px var(--mono)} .exl span{font-size:12.5px;overflow-wrap:anywhere}
+.exl.lraw{background:var(--lg-raw)} .exl.lpnk{background:var(--lg-pnk)}
+.exa{height:2px;background:var(--line-strong);position:relative;margin:0 4px}
+.exa::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:var(--line-strong);border-right:0}
+.exr{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;min-width:0}
+.bk{background:var(--surface);border:1px solid var(--step);border-radius:9px;padding:8px;min-width:0}
+.bk.big{grid-column:span 2;grid-row:span 2}
+.bkh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-bottom:6px} .bkh b{font:700 13px var(--mono);color:var(--step)} .bkh span{font-size:12px;color:var(--muted)} .bkh em{margin-left:auto;font:700 12px var(--mono);font-style:normal;color:var(--muted)}
+.bkc{display:flex;flex-wrap:wrap;gap:4px}
+.lc{font:600 12.5px var(--mono);padding:3px 7px;border-radius:5px;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);cursor:pointer}
+.lc:hover{border-color:var(--ink)} .lc:focus-visible{outline:2px solid var(--attr);outline-offset:1px}
+.lc.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.detail{position:sticky;top:56px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:7px;align-items:flex-start;min-height:200px}
+.detail .dl{margin:0;font-size:12px;color:var(--muted)} .dh b{font:700 26px var(--mono);margin-right:8px} .dh span{font-size:14px}
+.darrow{font-size:12px;color:var(--muted);margin:4px 0 2px} .dn{margin:0;font-size:13px;color:var(--muted)}
+table.mx{border-collapse:separate;border-spacing:5px;font-size:13.5px;margin:0 auto}
+.mx th{font-weight:600;text-align:left;padding:8px 12px;white-space:nowrap} .mx thead th{text-align:center;color:var(--muted)} .mx th small{font-weight:400;color:var(--muted);margin-left:4px}
+.mx td{min-width:128px;text-align:center;padding:10px 12px;border-radius:7px;font-family:var(--mono);font-weight:600}
+.mx td.has{background:var(--hold-bg);border:1px solid var(--hold)} .mx td.none{background:var(--band);color:var(--muted);font:400 12px var(--sans);border:1px dashed var(--line-strong)}
+.mx td.auto{background:var(--step-bg);border:1px solid var(--step);font:600 12.5px var(--sans)}
+#s6 .scroll{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+#s6 figure .scroll{border:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0} .card h3{margin-top:0}
+.alpha{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.al{font:700 14px/1 var(--mono);text-align:center;padding:9px 0;border-radius:5px}
+.al.u{background:var(--lg-raw);border:1px solid var(--line-strong)} .al.f{border:1.5px dashed var(--warn);color:var(--warn)} .al.late{box-shadow:0 0 0 2px var(--warn)}
+.seq{display:flex;flex-wrap:wrap;gap:5px} .sq{font:600 13px var(--mono);padding:7px 9px;border-radius:5px;border:1px solid var(--line-strong);background:var(--bg)}
+.sq.new{background:var(--step-bg);border:2px dashed var(--step)}
+.anat{display:flex;align-items:center;gap:0;margin-top:16px} .anat span{font:700 40px/1 var(--mono);padding:10px 14px;border:1.5px solid var(--ink)}
+.anat .stg{background:var(--step-bg);border-radius:8px 0 0 8px} .anat .stp{border-left:0;border-radius:0 8px 8px 0} .anat div{margin-left:16px} .anat p{margin:0;font-size:13px}
+.phases{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:26px}
+.phases li{position:relative;background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;padding:12px 24px} .phases li.on{background:var(--step-bg);border-color:var(--step)}
+.phases b{font-size:14px} .phases p{margin:0;font-size:13px;color:var(--muted)}
+.phases li+li::before{content:"→";position:absolute;left:-21px;top:50%;transform:translateY(-50%);color:var(--line-strong);font-size:18px}
+.qa{margin:0;padding:0;list-style:none;counter-reset:q;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:10px}
+.qa li{counter-increment:q;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.qa .q{margin:0;font-weight:600} .qa .q::before{content:"Q" counter(q) " ";font-family:var(--mono);color:var(--attr)}
+.qa .as{margin:6px 0 0;font-size:13.5px;color:var(--muted)} .qa .as span{font-size:11px;font-weight:700;border:1px solid var(--line-strong);border-radius:4px;padding:1px 6px;margin-right:8px}
+.foot{padding-block:28px 48px;font-size:12.5px;color:var(--muted)}
+@media (max-width:900px){ .mapwrap{grid-template-columns:minmax(0,1fr)} .detail{position:sticky;top:44px;z-index:2;min-height:0;order:-1;box-shadow:0 6px 14px -8px var(--line-strong)} .bk.big{grid-row:auto} }
+@media (max-width:520px){ .ex{grid-template-columns:minmax(0,1fr)} .exa{width:2px;height:18px;margin:6px auto} .exa::after{right:-4px;top:auto;bottom:-1px;border:5px solid transparent;border-top-color:var(--line-strong);border-bottom:0} .phases li+li::before{content:"↓";left:50%;top:-24px;transform:translateX(-50%)} .alpha{grid-template-columns:repeat(9,minmax(0,1fr))} }
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
+@media print{ .toc{position:static} .scroll{overflow:visible} svg.dg{max-width:100%} }
+
+.toc b{flex:none;font:700 11px/1 var(--mono);letter-spacing:.06em;color:var(--surface);background:var(--muted);border-radius:4px;padding:5px 7px;align-self:center;margin:0 4px 0 6px}
+.toc b:first-child{margin-left:0}
+.part{display:flex;align-items:center;gap:16px;margin-top:44px;padding:18px 20px;border-radius:12px;background:var(--ink);color:var(--bg)}
+.part>b{font:700 34px/1 var(--mono)} .part h2{margin:0;font-size:22px;display:block} .part p{margin:2px 0 0;font-size:13.5px;opacity:.8}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.stat b{font:700 30px/1 var(--mono);color:var(--warn);font-variant-numeric:tabular-nums} .stat b i{font-style:normal;font-size:16px;color:var(--muted);font-weight:400;margin-left:2px}
+.stat p{margin:8px 0 0;font-size:13px;color:var(--muted)} .stat a{font:600 12px var(--mono);color:var(--attr)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.notes>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px} .notes p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+table.cmp{border-collapse:collapse;font-size:13.5px;width:100%;min-width:520px}
+.cmp th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line-strong)}
+.cmp td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top} .cmp tr:last-child td{border-bottom:0}
+.cmp td b{font-family:var(--mono);margin-right:6px}
+.cmp tr.bad td:last-child{color:var(--warn);font-weight:700} .cmp tr.ok td:last-child{color:var(--step);font-weight:700} .cmp tr.mid td:last-child{color:var(--hold);font-weight:700}
+.cmp.wide td:first-child{font-weight:600;min-width:220px}
+.ev{font-size:11.5px;border:1px solid var(--line-strong);border-radius:4px;padding:1px 6px;white-space:nowrap;color:var(--muted)}
+.dg .mband{fill:var(--band)} .dg .mc{font:600 10.5px var(--mono);fill:var(--muted)}
+.dg .n.pmf{fill:var(--warn);stroke:var(--warn)} .dg .n.ghostf{fill:var(--band);stroke:var(--line-strong)}
+
+body{word-break:keep-all;overflow-wrap:anywhere}
+/* proposal: paged sheets. each sheet answers one thing; problem = warm tint, improvement = green tint */
+:root{--prob:#fdf1ee;--impr:#ecf7f3;--sheet:#ffffff}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--prob:#2a1713;--impr:#0f2620;--sheet:#182029} }
+:root[data-theme="dark"]{--prob:#2a1713;--impr:#0f2620;--sheet:#182029}
+.pnav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.pnav .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:8px;align-items:center}
+.pnav a{flex:none;font-size:13px;color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.pnav a:hover,.pnav a:focus-visible{background:var(--surface);color:var(--ink);outline:none;box-shadow:0 0 0 1px var(--line-strong)}
+.pnav b{flex:none;font:700 11px/1 var(--mono);color:var(--surface);background:var(--warn);border-radius:4px;padding:5px 7px;margin-right:2px}
+.pnav b.g{background:var(--step);margin-left:8px}
+.pg{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:26px 30px 24px;margin:26px 0;scroll-margin-top:52px}
+.pgh{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px}
+.pgn{flex:none;font:700 13px/1 var(--mono);color:var(--surface);background:var(--ink);border-radius:6px;padding:7px 9px;margin-top:3px}
+.pgh h2{display:block;margin:0;font-size:24px;line-height:1.3;letter-spacing:-.015em;text-wrap:balance}
+.pgh p{margin:4px 0 0;color:var(--muted);font-size:14.5px;max-width:64em}
+.tag{display:inline-block;font:700 11.5px/1 var(--sans);letter-spacing:.04em;padding:5px 9px;border-radius:5px;color:#fff}
+.tag.p{background:var(--warn)} .tag.i{background:var(--step)}
+/* page 1 */
+.p5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.pc{background:var(--prob);border:1px solid var(--line);border-radius:12px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pc .no{font:700 12px var(--mono);color:var(--warn)}
+.pc h3{margin:0;font-size:15.5px;line-height:1.35;text-wrap:balance}
+.pc .big{font:700 34px/1 var(--mono);color:var(--warn);font-variant-numeric:tabular-nums} .pc .big i{font-style:normal;font-size:16px;color:var(--muted);font-weight:400;margin-left:3px}
+.pc .big.sm{font-size:24px;font-family:var(--sans);line-height:1.2}
+.pc p{margin:0;font-size:13px;color:var(--muted)}
+.pc .viz{height:54px;display:flex;align-items:center}
+.sbar{display:flex;width:100%;height:20px;border-radius:5px;overflow:hidden;font:700 11px/20px var(--mono);color:#fff;text-align:center}
+.sbar .a{background:var(--step)} .sbar .b{background:var(--warn)}
+.mini-al{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;width:100%} .mini-al span{height:12px;border-radius:2px;background:var(--line-strong)} .mini-al span.f{background:none;border:1.5px dashed var(--warn)}
+.mini-st{display:grid;grid-template-columns:repeat(18,1fr);gap:2px;width:100%} .mini-st span{height:24px;border-radius:3px;background:var(--line);font:700 10px/24px var(--mono);text-align:center;color:var(--muted)} .mini-st span.h{background:var(--hold);color:#fff}
+.neq{font-size:12.5px;line-height:1.5} .neq b{font-family:var(--mono)} .neq em{font-style:normal;color:var(--warn);font-weight:700;margin:0 4px}
+.root{margin-top:14px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
+.root>div{border:1px solid var(--line-strong);border-radius:12px;padding:14px 16px} .root h4{margin:0 0 6px;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.root .one{font-size:17px;font-weight:700;line-height:1.5} .root .one mark{background:var(--warn-bg);color:inherit;padding:1px 5px;border-radius:4px}
+.root ul{margin:0;padding-left:18px;font-size:14px} .root li{margin:2px 0}
+/* page 2 */
+.motto{font-size:clamp(20px,2.6vw,30px);font-weight:800;line-height:1.35;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance} .motto b{color:var(--step)}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.side{border-radius:12px;padding:16px 18px;border:1px solid var(--line);min-width:0} .side.p{background:var(--prob)} .side.i{background:var(--impr)}
+.side h3{margin:8px 0 8px;font-size:16px;line-height:1.35} .side p{margin:6px 0;font-size:13.5px;color:var(--muted)} .side ul{margin:6px 0;padding-left:18px;font-size:13.5px}
+.twos{display:flex;flex-wrap:wrap;gap:5px} .twos span{font-size:12.5px;border:1px solid var(--line-strong);border-radius:5px;padding:3px 7px;background:var(--sheet)} .twos b{font-family:var(--mono);margin-right:5px}
+.ph5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}
+.ph5 div{background:var(--step-bg);border:1px solid var(--step);border-radius:6px;padding:7px 4px;text-align:center;min-width:0} .ph5 b{display:block;font:700 18px var(--mono);color:var(--step)} .ph5 span{font-size:13px;font-weight:700} .ph5 small{display:block;font-size:11px;color:var(--muted);line-height:1.3;margin-top:2px}
+.eqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .eqs span{font-size:13px;background:var(--sheet);border:1px solid var(--step);border-radius:6px;padding:4px 8px} .eqs b{font-family:var(--mono);color:var(--step)}
+.q3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.q3 div{border:1px solid var(--line-strong);border-radius:10px;padding:12px 14px;min-width:0} .q3 small{font:700 11px var(--mono);color:var(--muted)} .q3 h4{margin:4px 0;font-size:15px} .q3 p{margin:0;font-size:13px;color:var(--muted)}
+.q3 .s{background:var(--step-bg);border-color:var(--step)} .q3 .h{background:var(--hold-bg);border-color:var(--hold)} .q3 .a{background:var(--attr-bg);border-color:var(--attr)}
+.q3 .fix{display:inline-block;margin-top:6px;font:700 11.5px var(--sans);border-radius:4px;padding:2px 7px;background:var(--ink);color:var(--surface)}
+/* pair rows */
+.rowx{display:grid;grid-template-columns:minmax(0,200px) 30px minmax(0,1fr);align-items:center;gap:0;padding:10px 0;border-top:1px dashed var(--line)} .rowx:first-of-type{border-top:0}
+.rowx .exl{background:var(--sheet)} .rowx .exr{flex-direction:row;flex-wrap:wrap}
+.chip.op{background:var(--step-bg);border-color:var(--step)} .chip.op i{background:var(--step)}
+.res{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--impr);border:1px solid var(--step);font-weight:600;font-size:14.5px}
+table.np{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+.np th{font-size:12px;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-strong)}
+.np td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top} .np tr:last-child td{border-bottom:0}
+.np td.p{background:var(--prob)} .np td.i{background:var(--impr)} .np td:first-child{font-weight:600}
+.bd{display:inline-block;font:700 12px var(--mono);border-radius:4px;padding:2px 7px;margin-right:6px;color:#fff} .bd.r{background:var(--warn)} .bd.g{background:var(--step)}
+.gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+.gates div{border:1px solid var(--hold);background:var(--hold-bg);border-radius:10px;padding:12px 14px} .gates b{font-size:14px} .gates p{margin:4px 0 0;font-size:13px;color:var(--muted)} .gates code{font:600 12px var(--mono)}
+/* mock */
+.mock{border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;min-width:900px}
+.mock .hd,.mock .rw{display:grid;grid-template-columns:120px 64px minmax(260px,1.6fr) 170px minmax(150px,1fr) 110px 64px;gap:12px;align-items:center;padding:9px 14px}
+.mock .hd{background:var(--band);font-size:11.5px;font-weight:700;color:var(--muted)} .mock .rw{border-top:1px solid var(--line);font-size:13px}
+.mock .cn{font:600 12.5px var(--mono)} .jb{display:flex;gap:2px} .jb span{flex:1;height:10px;border-radius:2px;background:var(--line)} .jb span.d{background:var(--step)} .jb span.c{background:var(--sheet);box-shadow:inset 0 0 0 2px var(--step)} .jb span.n{background:none;border:1px dashed var(--line-strong)}
+.now b{font-weight:700} .dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle} .dots i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--step)} .dots i.on{background:var(--step)}
+.hb{display:inline-block;font-size:12px;border:1px solid var(--hold);background:var(--hold-bg);border-radius:5px;padding:2px 7px;margin:1px 3px 1px 0} .hb.at{border-color:var(--attr);background:var(--attr-bg)}
+.lgc{font:600 12px var(--mono);color:var(--muted)}
+/* summary */
+table.sum{border-collapse:separate;border-spacing:0 6px;width:100%;min-width:760px;font-size:13.5px}
+.sum th{font-size:12px;color:var(--muted);text-align:left;padding:2px 12px}
+.sum td{padding:11px 12px;vertical-align:top} .sum td.p{background:var(--prob);border-radius:8px 0 0 8px} .sum td.n{background:var(--prob);font:700 15px var(--mono);color:var(--warn);white-space:nowrap}
+.sum td.ar{width:26px;text-align:center;color:var(--muted);font-size:16px} .sum td.i{background:var(--impr)} .sum td.m{background:var(--impr);border-radius:0 8px 8px 0;font:700 15px var(--mono);color:var(--step);white-space:nowrap}
+.sum td b{display:block;font-size:14.5px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.three>div{border:1px solid var(--line-strong);border-radius:12px;padding:14px 16px} .three h3{margin:0 0 6px;font-size:15px} .three ul{margin:0;padding-left:18px;font-size:13.5px} .three li{margin:3px 0}
+.dg .th{font-size:13px;font-weight:700;fill:var(--ink)} .dg .n.avail{fill:none;stroke:var(--step);stroke-dasharray:3 3;stroke-width:1}
+.dg .trk{stroke:var(--line-strong);stroke-width:4;stroke-linecap:round} .dg .trk.done{stroke:var(--step)} .dg .trk.fut{stroke-dasharray:2 8}
+.dg .stn{fill:var(--sheet);stroke:var(--line-strong);stroke-width:2} .dg .stn.done{fill:var(--step);stroke:var(--step)} .dg .stn.cur{stroke:var(--step);stroke-width:3.5} .dg .stn.dotc{fill:var(--step);stroke:none} .dg .stn.fut{stroke-dasharray:3 3}
+.dg .chk{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dg .gate{fill:var(--warn)} .dg .pd{fill:none;stroke:var(--step);stroke-width:1.5} .dg .pd.on{fill:var(--step)}
+figure.flat{border:0;margin:0} figure.flat .scroll{padding:0}
+@media (max-width:1000px){ .p5{grid-template-columns:repeat(2,minmax(0,1fr))} .q3{grid-template-columns:repeat(2,minmax(0,1fr))} .root{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:640px){ .vs{grid-template-columns:minmax(0,1fr)} .p5{grid-template-columns:minmax(0,1fr)} .q3{grid-template-columns:minmax(0,1fr)} .pg{padding:18px 16px} .rowx{grid-template-columns:minmax(0,1fr)} .rowx .exa{width:2px;height:16px;margin:6px auto} .ph5 small{display:none} }
+@media print{ .pnav{display:none} .pg{break-inside:avoid;break-after:page;border:0;margin:0} body{background:#fff} }
+
+body{word-break:keep-all;overflow-wrap:anywhere}
+.pg svg.dg{width:100%;height:auto;min-width:880px}
+.kbs{display:grid;gap:5px;margin:10px 0}
+.kb{display:grid;grid-template-columns:92px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:13px} .kb i{display:block;height:14px;border-radius:3px;background:var(--warn);min-width:4px} .kb b{font:700 12.5px var(--mono);text-align:right}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">MES 재구축 · 진도코드와 작업진행상태</p>
+    <h1>코일 상태 개선 제안</h1>
+    <p class="lede">지금의 문제를 한 페이지로 요약하고, 문제마다 개선점을 짝지어 보여준다. 숫자의 근거와 상세 분석은 <a href="coil-status-diagrams.html">도식 모음</a>에 있다.</p>
+  </div>
+</header>
+<nav class="pnav" aria-label="페이지"><div class="wrap"><b>문제</b><a href="#p1">1 문제 요약</a><b class="g">개선</b><a href="#p2">2 개선의 핵심</a><a href="#p3">3 ① 섞인 정보</a><a href="#p4">4 ② 발번</a><a href="#p5">5 ③ 보류</a><a href="#p6">6 ④ 흐름</a><a href="#p7">7 ⑤ 화면</a><a href="#p8">8 한눈에</a><a href="#p9">9 조건과 결정</a></div></nav>
+<main class="wrap">
+
+<section class="pg" id="p1">
+  <div class="pgh"><span class="pgn">1</span><div><span class="tag p">문제</span><h2>상태 코드 한 칸에 모든 것을 담았다</h2><p>진도코드 22개와 작업진행상태 56개, 현업 흐름도를 세어서 나온 다섯 가지다.</p></div></div>
+  <div class="p5">
+    <div class="pc"><span class="no">문제 ①</span><h3>코드에 다른 정보가 섞여 있다</h3><div class="big">38<i>/ 56</i></div><div class="viz"><div class="sbar"><span class="a" style="width:32%">18</span><span class="b" style="width:68%">38</span></div></div><p>진행 단계만 말하는 코드는 18개다. 나머지에는 보류, 판정, 장소, 차량, 매출이 함께 들어 있다.</p></div>
+    <div class="pc"><span class="no">문제 ②</span><h3>새 프로세스마다 코드를 발번한다</h3><div class="big">3<i>글자 남음</i></div><div class="viz"><div class="mini-al"><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="f"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="f"></span><span class=""></span><span class="f"></span><span class="f"></span><span class=""></span></div></div><p>알파벳 22개를 썼다. 둘째 자리 숫자에도 규칙이 없어 "2"의 뜻이 11가지다.</p></div>
+    <div class="pc"><span class="no">문제 ③</span><h3>보류가 가려지고 늦게 드러난다</h3><div class="big">1<i>건만 저장</i></div><div class="viz"><div class="mini-st"><span class="">A</span><span class="">B</span><span class="">C</span><span class="">D</span><span class="">E</span><span class="">F</span><span class="">G</span><span class="">H</span><span class="">J</span><span class="">K</span><span class="h">L</span><span class="">M</span><span class="h">N</span><span class="">P</span><span class="">Q</span><span class="">R</span><span class="">S</span><span class="">Z</span></div></div><p>보류 코드는 L과 N 두 곳뿐이다. 원자재 성분 문제도 제품 종합판정(L)에서야 코일을 멈춘다.</p></div>
+    <div class="pc"><span class="no">문제 ④</span><h3>흐름의 규칙이 프로그램 속에 있다</h3><div class="big">21<i>/ 55</i></div><div class="viz"><svg viewBox="0 0 200 54" width="100%" height="54" role="img" aria-label="출구가 없는 상태"><rect x="2" y="13" width="62" height="28" rx="6" fill="var(--sheet)" stroke="var(--line-strong)"/><text x="33" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" font-family="var(--mono)">B4</text><line x1="64" y1="27" x2="128" y2="27" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3"/><circle cx="150" cy="27" r="17" fill="none" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3"/><text x="150" y="33" text-anchor="middle" font-size="18" font-weight="700" fill="var(--warn)">?</text></svg></div><p>흐름도에서 나가는 화살표가 없는 코드다. 다음에 어디로 가는지 마스터에도 그림에도 없다.</p></div>
+    <div class="pc"><span class="no">문제 ⑤</span><h3>같은 코드가 화면마다 다른 말을 한다</h3><div class="big">3<i>/ 11 쌍</i></div><div class="viz"><div class="neq"><b>D</b> 원자재 작업대기<em>≠</em><b>D1</b> 불출대상<br><b>K</b> 제품 입고대기<em>≠</em><b>K1</b> 야드이송 대상</div></div><p>뜻이 같은 진도·작업진행상태 쌍 가운데 이름이 같은 것이다. 순차는 56개 중 1개만 입력돼 있다.</p></div>
+  </div>
+  <div class="root">
+    <div><h4>원인은 하나</h4><p class="one">코드 한 칸에 <mark>단계 + 속성 + 보류 + 결과</mark>를 담았고, 그 코드값에 <mark>순서와 계층</mark>까지 담았다.</p></div>
+    <div><h4>그래서 생기는 일</h4><ul><li>새 프로세스 = 코드 발번 + 프로그램 수정</li><li>품질 보류가 빠지거나 늦게 걸린다</li><li>화면과 재고 집계가 서로 맞지 않는다</li></ul></div>
+  </div>
+</section>
+
+<section class="pg" id="p2">
+  <div class="pgh"><span class="pgn">2</span><div><span class="tag i">개선의 핵심</span><h2>상태 코드를 발번하지 않는 구조로 바꾼다</h2><p>코드를 다시 정리하는 것이 아니라, 코드가 늘어날 이유를 없앤다.</p></div></div>
+  <p class="motto">글자는 <b>하는 일</b>, 숫자는 <b>그 일의 진행</b>.<br>숫자의 뜻은 어디서나 같다.</p>
+  <div class="vs">
+    <div class="side p"><span class="tag p">지금</span><h3>숫자는 글자에 딸려 있고, 글자마다 뜻이 다르다</h3><p>둘째 자리 "2"가 뜻하는 것 11가지:</p><div class="twos"><span><b>A2</b>선상통관</span><span><b>B2</b>불량</span><span><b>C2</b>재고</span><span><b>G2</b>작업 중</span><span><b>H2</b>입측부적합판정 대상</span><span><b>L2</b>종합판정보류</span><span><b>N2</b>보관매출 발생</span><span><b>R2</b>상차대기</span><span><b>T2</b>반납인수 대상</span><span><b>U2</b>위탁임가공 출고완료</span><span><b>W2</b>물류기지 출하대기</span></div><p>그래서 코드를 하나 만들 때마다 뜻을 새로 정하고, 56개를 외워야 한다.</p></div>
+    <div class="side i"><span class="tag i">개선</span><h3>숫자는 다섯 개로 고정하고, 모든 일이 같이 쓴다</h3><div class="ph5"><div><b>1</b><span>대기</span><small>이 일을 할 차례가 됐다</small></div><div><b>2</b><span>편성</span><small>계획·지시에 올랐다</small></div><div><b>3</b><span>준비</span><small>물건·차량이 자리에 왔다</small></div><div><b>4</b><span>진행</span><small>하는 중</small></div><div><b>5</b><span>마감</span><small>끝났고 뒤처리를 기다린다</small></div></div><div class="eqs"><span><b>냉연 3</b> 냉연 준비</span><span><b>상차 3</b> 상차 준비</span><span><b>외주가공 4</b> 외주 진행</span><span><b>종합판정 1</b> 판정 대기</span></div><p>"하는 일"은 공정 코드처럼 마스터 데이터로 관리한다. 새 일이 생겨도 숫자는 그대로다.</p></div>
+  </div>
+  <div class="q3">
+    <div class="s"><small>질문 1</small><h4>무슨 일 차례인가</h4><p>작업. 입고, 판정, 각 공정, 포장, 상차 같은 일의 종류.</p><span class="fix">마스터 데이터</span></div>
+    <div class="s"><small>질문 2</small><h4>그 일이 어디까지 됐나</h4><p>진행 단계. 대기, 편성, 준비, 진행, 마감.</p><span class="fix">5개로 영구 고정</span></div>
+    <div class="h"><small>질문 3</small><h4>무엇이 막고 있나</h4><p>보류. 건마다 따로 걸리고 따로 풀린다.</p><span class="fix">코일 1 : 보류 N</span></div>
+    <div class="a"><small>코일의 사실</small><h4>무엇이고 어디에 있나</h4><p>물품형태, 위치, 품질, 재고 구분, 매출 상태.</p><span class="fix">속성</span></div>
+  </div>
+</section>
+
+<section class="pg" id="p3">
+  <div class="pgh"><span class="pgn">3</span><div><span class="tag p">문제 ①</span> <span class="tag i">개선</span><h2>섞인 정보 → 질문마다 자리 하나</h2><p>코드 하나가 답하던 여러 질문을 나눠 놓는다. 왼쪽이 지금의 코드, 오른쪽이 개선 후의 표현이다.</p></div></div>
+  <div class="vs">
+    <div class="side p"><span class="tag p">지금</span><h3>코드 56개 중 38개에 13종류의 정보가 섞여 있다</h3><p>정보 종류별로 그것을 담고 있는 코드 수 (한 코드가 두 종류를 담은 경우 9개 포함):</p><div class="kbs"><div class="kb"><span>보류</span><i style="width:84%"></i><b>12</b></div><div class="kb"><span>판정 유형</span><i style="width:49%"></i><b>7</b></div><div class="kb"><span>장소</span><i style="width:49%"></i><b>7</b></div><div class="kb"><span>품질 결과</span><i style="width:28%"></i><b>4</b></div><div class="kb"><span>설비 위치</span><i style="width:28%"></i><b>4</b></div><div class="kb"><span>그 밖 8종류</span><i style="width:91%"></i><b>13</b></div></div><p>값이 하나 늘면 코드가 곱으로 는다. 위탁임가공 입고대기가 제품(U3)·반제품(U4)으로 갈린 것이 그 예다.</p></div>
+    <div class="side i"><span class="tag i">개선</span><h3>같은 코드를 풀어 쓰면</h3><div class="rowx"><div class="exl"><b>A2</b><span>선상통관</span></div><div class="exa" aria-hidden="true"></div><div class="exr"><span class="chip op"><i>작업</i>입고운송</span><span class="chip step"><i>단계</i>4 진행</span><span class="chip attr"><i>속성</i>통관상태 = 선상통관</span></div></div><div class="rowx"><div class="exl"><b>LK</b><span>종판보류_Coil재질 불합격(할당)</span></div><div class="exa" aria-hidden="true"></div><div class="exr"><span class="chip op"><i>작업</i>종합판정</span><span class="chip step"><i>단계</i>1 대기</span><span class="chip hold"><i>보류</i>품질 · 재질 · 불합격 · 할당주문 기준</span></div></div><div class="rowx"><div class="exl"><b>U4</b><span>위탁임가공 입고대기(반제품)</span></div><div class="exa" aria-hidden="true"></div><div class="exr"><span class="chip op"><i>작업</i>외주가공</span><span class="chip step"><i>단계</i>5 마감</span><span class="chip attr"><i>속성</i>물품형태 = 반제품</span><span class="chip attr"><i>속성</i>위치 = 위탁가공처</span></div></div><div class="rowx"><div class="exl"><b>N2</b><span>보관매출 발생</span></div><div class="exa" aria-hidden="true"></div><div class="exr"><span class="chip op"><i>작업</i>출하지시</span><span class="chip step"><i>단계</i>1 대기</span><span class="chip attr"><i>속성</i>매출상태 = 보관매출</span></div></div></div>
+  </div>
+  <p class="res">작업과 단계는 "어디까지 왔나"만 말한다. 보류, 장소, 물품형태가 바뀌어도 작업과 단계는 그대로다.</p>
+</section>
+
+<section class="pg" id="p4">
+  <div class="pgh"><span class="pgn">4</span><div><span class="tag p">문제 ②</span> <span class="tag i">개선</span><h2>코드 발번 → 작업 × 단계 격자</h2><p>지금의 코드 56개를 격자에 놓았다. 세로는 작업(마스터 데이터), 가로는 고정된 다섯 단계다. 칸 안의 글자가 그 자리에 해당하는 지금의 코드다.</p></div></div>
+  <figure class="flat"><div class="scroll"><svg class="dg" viewBox="0 0 1250 659" width="1250" height="659" role="img" aria-label="작업 x 진행 단계 격자에 놓은 레거시 코드 56개"><defs><marker id="ah-gr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahl-gr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahs-gr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="as-gr" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="asl-gr" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="ass-gr" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M8,0 L0,4 L8,8 Z"/></marker></defs><line class="grid" x1="62" y1="113" x2="1240" y2="113"/><line class="grid" x1="62" y1="144" x2="1240" y2="144"/><line class="grid" x1="62" y1="175" x2="1240" y2="175"/><line class="grid" x1="62" y1="206" x2="1240" y2="206"/><line class="grid" x1="62" y1="237" x2="1240" y2="237"/><line class="grid" x1="62" y1="268" x2="1240" y2="268"/><line class="grid" x1="62" y1="299" x2="1240" y2="299"/><line class="grid" x1="62" y1="330" x2="1240" y2="330"/><line class="grid" x1="62" y1="361" x2="1240" y2="361"/><line class="grid" x1="62" y1="392" x2="1240" y2="392"/><line class="grid" x1="62" y1="423" x2="1240" y2="423"/><line class="grid" x1="62" y1="454" x2="1240" y2="454"/><line class="grid" x1="62" y1="485" x2="1240" y2="485"/><line class="grid" x1="62" y1="516" x2="1240" y2="516"/><line class="grid" x1="62" y1="547" x2="1240" y2="547"/><line class="grid" x1="62" y1="578" x2="1240" y2="578"/><line class="grid" x1="62" y1="609" x2="1240" y2="609"/><polygon class="n step" points="262,14 396,14 408,43.0 396,72 262,72"/><polygon class="n step" points="412,14 546,14 558,43.0 546,72 412,72 424,43.0"/><polygon class="n step" points="562,14 696,14 708,43.0 696,72 562,72 574,43.0"/><polygon class="n step" points="712,14 846,14 858,43.0 846,72 712,72 724,43.0"/><polygon class="n step" points="862,14 996,14 1008,43.0 996,72 862,72 874,43.0"/><rect class="n step" x="416" y="86" width="136" height="23" rx="5"/><text class="tc" x="484.0" y="102" text-anchor="middle">A1 A3 A4 A5</text><rect class="n step" x="716" y="86" width="136" height="23" rx="5"/><text class="tc" x="784.0" y="102" text-anchor="middle">A2</text><rect class="n step" x="266" y="117" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="133" text-anchor="middle">B1</text><rect class="n avail" x="716" y="117" width="136" height="23" rx="5"/><rect class="n step" x="866" y="117" width="136" height="23" rx="5"/><text class="tc" x="934.0" y="133" text-anchor="middle">B2</text><rect class="n step" x="716" y="148" width="136" height="23" rx="5"/><text class="tc" x="784.0" y="164" text-anchor="middle">C1</text><rect class="n step" x="266" y="179" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="195" text-anchor="middle">C2 M1 A6 B4</text><rect class="n step" x="266" y="210" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="226" text-anchor="middle">B3 C3 I1</text><rect class="n avail" x="716" y="210" width="136" height="23" rx="5"/><rect class="n avail" x="866" y="210" width="136" height="23" rx="5"/><rect class="n step" x="266" y="241" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="257" text-anchor="middle">D1</text><rect class="n avail" x="716" y="241" width="136" height="23" rx="5"/><rect class="n step" x="266" y="272" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="288" text-anchor="middle">E1</text><rect class="n step" x="416" y="272" width="136" height="23" rx="5"/><text class="tc" x="484.0" y="288" text-anchor="middle">F1</text><rect class="n step" x="566" y="272" width="136" height="23" rx="5"/><text class="tc" x="634.0" y="288" text-anchor="middle">G1</text><rect class="n step" x="716" y="272" width="136" height="23" rx="5"/><text class="tc" x="784.0" y="288" text-anchor="middle">G2</text><rect class="n step" x="866" y="272" width="136" height="23" rx="5"/><text class="tc" x="934.0" y="288" text-anchor="middle">G3 H3</text><rect class="n step" x="266" y="303" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="319" text-anchor="middle">H1</text><rect class="n avail" x="716" y="303" width="136" height="23" rx="5"/><rect class="n step" x="266" y="334" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="350" text-anchor="middle">H2 H4</text><rect class="n avail" x="716" y="334" width="136" height="23" rx="5"/><rect class="n avail" x="866" y="334" width="136" height="23" rx="5"/><rect class="n step" x="266" y="365" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="381" text-anchor="middle">E1(외주)</text><rect class="n step" x="416" y="365" width="136" height="23" rx="5"/><text class="tc" x="484.0" y="381" text-anchor="middle">U1</text><rect class="n step" x="716" y="365" width="136" height="23" rx="5"/><text class="tc" x="784.0" y="381" text-anchor="middle">U2</text><rect class="n step" x="866" y="365" width="136" height="23" rx="5"/><text class="tc" x="934.0" y="381" text-anchor="middle">U3 U4</text><rect class="n step" x="266" y="396" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="412" text-anchor="middle">J1</text><rect class="n avail" x="716" y="396" width="136" height="23" rx="5"/><rect class="n step" x="266" y="427" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="443" text-anchor="middle">K1</text><rect class="n avail" x="716" y="427" width="136" height="23" rx="5"/><rect class="n step" x="266" y="458" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="474" text-anchor="middle">L1 L2 LA~LW</text><rect class="n avail" x="716" y="458" width="136" height="23" rx="5"/><rect class="n avail" x="866" y="458" width="136" height="23" rx="5"/><rect class="n step" x="266" y="489" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="505" text-anchor="middle">N1 N2 N3 W2</text><rect class="n step" x="266" y="520" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="536" text-anchor="middle">P1</text><rect class="n step" x="416" y="520" width="136" height="23" rx="5"/><text class="tc" x="484.0" y="536" text-anchor="middle">Q1 R1</text><rect class="n step" x="566" y="520" width="136" height="23" rx="5"/><text class="tc" x="634.0" y="536" text-anchor="middle">R2</text><rect class="n avail" x="716" y="520" width="136" height="23" rx="5"/><rect class="n step" x="866" y="520" width="136" height="23" rx="5"/><text class="tc" x="934.0" y="536" text-anchor="middle">S1</text><rect class="n avail" x="266" y="551" width="136" height="23" rx="5"/><rect class="n avail" x="416" y="551" width="136" height="23" rx="5"/><rect class="n avail" x="716" y="551" width="136" height="23" rx="5"/><rect class="n step" x="866" y="551" width="136" height="23" rx="5"/><text class="tc" x="934.0" y="567" text-anchor="middle">W1</text><rect class="n step" x="266" y="582" width="136" height="23" rx="5"/><text class="tc" x="334.0" y="598" text-anchor="middle">T1</text><rect class="n step" x="566" y="582" width="136" height="23" rx="5"/><text class="tc" x="634.0" y="598" text-anchor="middle">T2</text><rect class="n avail" x="716" y="582" width="136" height="23" rx="5"/><rect class="n lraw" x="10" y="85" width="44" height="149" rx="6"/><text class="tl" x="32" y="163.5" text-anchor="middle">입고</text><rect class="n lpnk" x="10" y="240" width="44" height="242" rx="6"/><text class="tl" x="32" y="365.0" text-anchor="middle">생산</text><rect class="n lwht" x="10" y="488" width="44" height="118" rx="6"/><text class="tl" x="32" y="551.0" text-anchor="middle">출하</text><rect class="n endn" x="266" y="619" width="136" height="26" rx="5"/><text class="tc" x="334.0" y="636" text-anchor="middle">Z1</text><rect class="n avail" x="566" y="619" width="40" height="26" rx="5"/><text class="th" x="337.0" y="38" text-anchor="middle">1 대기</text><text class="tl2" x="337.0" y="57" text-anchor="middle">이 일을 할 차례가 됐다</text><text class="th" x="487.0" y="38" text-anchor="middle">2 편성</text><text class="tl2" x="487.0" y="57" text-anchor="middle">계획·지시에 올랐다</text><text class="th" x="637.0" y="38" text-anchor="middle">3 준비</text><text class="tl2" x="637.0" y="57" text-anchor="middle">물건·차량이 자리에 왔다</text><text class="th" x="787.0" y="38" text-anchor="middle">4 진행</text><text class="tl2" x="787.0" y="57" text-anchor="middle">하는 중</text><text class="th" x="937.0" y="38" text-anchor="middle">5 마감</text><text class="tl2" x="937.0" y="57" text-anchor="middle">끝났고 뒤처리를 기다린다</text><text class="tl" x="1022" y="38" text-anchor="start">다른 자리로 가는 정보</text><text class="tl" x="72" y="38" text-anchor="start">작업</text><text class="tl2" x="72" y="57" text-anchor="start">(마스터 데이터)</text><text class="t" x="72" y="102" text-anchor="start">입고운송</text><text class="tl2" x="1022" y="102" text-anchor="start">A2 통관 · A4 A5 입고경로 → 속성</text><text class="t" x="72" y="133" text-anchor="start">외관판정</text><text class="tl2" x="1022" y="133" text-anchor="start">B2 불량 → 품질 결과</text><text class="t" x="72" y="164" text-anchor="start">입고</text><text class="t" x="72" y="195" text-anchor="start">보관</text><text class="tl2" x="1022" y="195" text-anchor="start">A6 B4 용도 → 속성</text><text class="t" x="72" y="226" text-anchor="start">반품판정</text><text class="t" x="72" y="257" text-anchor="start">불출</text><text class="t" x="72" y="288" text-anchor="start">생산 공정 (공정마다 한 줄)</text><text class="tl2" x="1022" y="288" text-anchor="start">H3 → 부적합 표시</text><text class="t" x="72" y="319" text-anchor="start">부적합 인출</text><text class="t" x="72" y="350" text-anchor="start">부적합판정</text><text class="tl2" x="1022" y="350" text-anchor="start">입측·출측 → 부적합 건</text><text class="t" x="72" y="381" text-anchor="start">외주가공</text><text class="tl2" x="1022" y="381" text-anchor="start">U3 U4 → 물품형태</text><text class="t" x="72" y="412" text-anchor="start">포장</text><text class="t" x="72" y="443" text-anchor="start">야드이송</text><text class="t" x="72" y="474" text-anchor="start">종합판정</text><text class="tl2" x="1022" y="474" text-anchor="start">L2 LA~LW → 보류 11건</text><text class="t" x="72" y="505" text-anchor="start">출하지시</text><text class="tl2" x="1022" y="505" text-anchor="start">N2 매출 · N3 보류 · W2 위치</text><text class="t" x="72" y="536" text-anchor="start">상차</text><text class="tl2" x="1022" y="536" text-anchor="start">Q1 R1 → 차량 상태</text><text class="t" x="72" y="567" text-anchor="start">물류기지 이송</text><text class="t" x="72" y="598" text-anchor="start">반납</text><text class="t" x="72" y="636" text-anchor="start">종료 (종료사유와 함께)</text><text class="tl2" x="616" y="636" text-anchor="start">= 그 작업이 쓰는 단계인데 지금은 코드가 없는 칸 (16칸). 개선안에서는 그냥 보인다.</text></svg></div><figcaption>생산 공정은 한 줄로 그렸지만 실제로는 산세, 냉연, 소둔처럼 공정마다 한 줄이다. 공정이 늘어도 가로 다섯 칸은 그대로다.</figcaption></figure>
+  <h3>새 프로세스가 생기면</h3>
+  <div class="scroll"><table class="np"><thead><tr><th>생긴 일</th><th>지금 해야 하는 일</th><th>개선 후 해야 하는 일</th></tr></thead><tbody><tr><td>새 도금 라인 가동</td><td class="p"><span class="bd r">발번</span>공정 구간 코드를 그대로 쓸지 검토, 카테고리마다 행 추가</td><td class="i"><span class="bd g">코드 0</span>작업 마스터 1행 + 라우팅</td></tr><tr><td>출하 전 재검사 절차 신설</td><td class="p"><span class="bd r">발번</span>N과 P 사이에 넣을 글자가 없다. 남은 글자를 순서와 무관하게 사용</td><td class="i"><span class="bd g">코드 0</span>작업 &#x27;출하전검사&#x27; 1행 + 출하 구간에 한 칸</td></tr><tr><td>품질 항목 &#x27;표면조도&#x27; 추가</td><td class="p"><span class="bd r">발번</span>L 아래 미입력·시험중·불합격 코드 2~3개 발번</td><td class="i"><span class="bd g">코드 0</span>검사항목 1행. 보류는 조합으로 생긴다</td></tr><tr><td>두 번째 물류기지 개설</td><td class="p"><span class="bd r">발번</span>W3 · W4 발번</td><td class="i"><span class="bd g">코드 0</span>위치 마스터 1행</td></tr><tr><td>원자재를 위탁가공 보내기 시작</td><td class="p"><span class="bd r">발번</span>U5(위탁임가공 입고대기(원자재)) 발번</td><td class="i"><span class="bd g">코드 0</span>없음. 원자재 코일의 여정에 외주가공 작업이 들어간다</td></tr><tr><td>차량 사전예약 절차 신설</td><td class="p"><span class="bd r">발번</span>Q와 R 사이 코드 추가</td><td class="i"><span class="bd g">코드 0</span>상차 작업의 &#x27;2 편성&#x27;으로 넘어가는 조건에 예약을 추가</td></tr></tbody></table></div>
+  <p class="res">늘어나는 것은 마스터 데이터의 행이다. 상태 코드와 전이 규칙은 늘지 않는다.</p>
+</section>
+
+<section class="pg" id="p5">
+  <div class="pgh"><span class="pgn">5</span><div><span class="tag p">문제 ③</span> <span class="tag i">개선</span><h2>가려지는 보류 → 건별 보류와 게이트</h2><p>보류를 상태 값에서 떼어 낸다. 코일은 제 자리(작업·단계)를 그대로 갖고, 보류는 그 위에 건별로 붙는다.</p></div></div>
+  <figure class="flat"><div class="scroll"><svg class="dg" viewBox="0 0 1250 330" width="1250" height="330" role="img" aria-label="보류 두 건이 겹칠 때: 현행은 하나만, 개선안은 둘 다"><defs><marker id="ah-hd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahl-hd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahs-hd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="as-hd" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="asl-hd" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="ass-hd" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M8,0 L0,4 L8,8 Z"/></marker></defs><line class="grid" x1="230" y1="30" x2="230" y2="300"/><line class="grid" x1="310" y1="30" x2="310" y2="300"/><line class="grid" x1="390" y1="30" x2="390" y2="300"/><line class="grid" x1="470" y1="30" x2="470" y2="300"/><line class="grid" x1="550" y1="30" x2="550" y2="300"/><line class="grid" x1="630" y1="30" x2="630" y2="300"/><line class="grid" x1="710" y1="30" x2="710" y2="300"/><line class="grid" x1="790" y1="30" x2="790" y2="300"/><line class="grid" x1="870" y1="30" x2="870" y2="300"/><line class="grid" x1="950" y1="30" x2="950" y2="300"/><line class="grid" x1="1030" y1="30" x2="1030" y2="300"/><line class="grid" x1="1110" y1="30" x2="1110" y2="300"/><line class="grid" x1="1190" y1="30" x2="1190" y2="300"/><line class="sep" x1="20" y1="124" x2="1230" y2="124"/><rect class="n lwht bar" x="231" y="42" width="78" height="34" rx="7"/><text class="t" x="270.0" y="63.0" text-anchor="middle">K1</text><rect class="n lwht bar" x="311" y="42" width="478" height="34" rx="7"/><text class="t" x="550.0" y="63.0" text-anchor="middle">LD (재질 시험중)</text><rect class="n lwht bar" x="791" y="42" width="398" height="34" rx="7"/><text class="t" x="990.0" y="63.0" text-anchor="middle">M1</text><rect class="gap" x="311" y="82" width="238" height="20" rx="4"/><rect class="n step bar" x="231" y="144" width="78" height="34" rx="7"/><text class="t" x="270.0" y="165.0" text-anchor="middle">야드이송 4</text><rect class="n step bar" x="311" y="144" width="478" height="34" rx="7"/><text class="t" x="550.0" y="165.0" text-anchor="middle">종합판정 1 대기</text><rect class="n step bar" x="791" y="144" width="398" height="34" rx="7"/><text class="t" x="990.0" y="165.0" text-anchor="middle">보관 1 대기</text><rect class="n hold bar" x="311" y="192" width="478" height="34" rx="7"/><text class="t" x="550.0" y="213.0" text-anchor="middle">품질 · 재질 · 시험중</text><rect class="n hold bar" x="311" y="240" width="238" height="34" rx="7"/><text class="t" x="430.0" y="261.0" text-anchor="middle">품질 · 칼라물성 · 미입력</text><text class="tn" x="230" y="22" text-anchor="middle">06:00</text><text class="tn" x="390" y="22" text-anchor="middle">08:00</text><text class="tn" x="550" y="22" text-anchor="middle">10:00</text><text class="tn" x="710" y="22" text-anchor="middle">12:00</text><text class="tn" x="870" y="22" text-anchor="middle">14:00</text><text class="tn" x="1030" y="22" text-anchor="middle">16:00</text><text class="tn" x="1190" y="22" text-anchor="middle">18:00</text><text class="tl" x="20" y="62" text-anchor="start">현행 작업진행상태</text><text class="tl2" x="20" y="78" text-anchor="start">값 하나</text><text class="twarn" x="560" y="96" text-anchor="start">← 칼라물성 미입력(LH)은 LD에 가려 어디에도 남지 않는다</text><text class="tl" x="20" y="164" text-anchor="start">개선: 작업 · 단계</text><text class="tl" x="20" y="212" text-anchor="start">보류 1</text><text class="tl2" x="20" y="228" text-anchor="start">게이트 = 출하지시</text><text class="tl" x="20" y="260" text-anchor="start">보류 2</text><text class="tl2" x="20" y="276" text-anchor="start">게이트 = 출하지시</text><text class="tl2" x="800" y="262" text-anchor="start">보류가 0건이 되면 종합판정이 끝나고 다음 작업(보관)으로 넘어간다</text></svg></div><figcaption>같은 코일의 하루. 위는 지금, 아래는 개선 후.</figcaption></figure>
+  <h3>게이트: 보류가 막는 자리를 정한다</h3>
+  <p class="sub">보류는 코일을 그 자리에 세우지 않는다. 보류마다 정해 둔 작업 앞에서만 막는다. 그 전까지는 일이 계속된다.</p>
+  <div class="gates">
+    <div><b>원자재 성분 미입력</b><p>지금: 제품 종합판정에서야 멈춤 (LA)</p><p>개선: 입고 때 걸고 <code>게이트 = 불출</code>. 투입 전에 해결하게 한다</p></div>
+    <div><b>재질 시험중</b><p>지금: 종판보류 LD</p><p>개선: <code>게이트 = 출하지시</code>. 포장과 야드이송은 계속한다</p></div>
+    <div><b>출하 보류</b><p>지금: N1에서만 걸 수 있음 (N3)</p><p>개선: 어느 작업에서나 걸고 <code>게이트 = 상차</code></p></div>
+    <div><b>여신 보류</b><p>지금: 표현할 코드 없음</p><p>개선: <code>게이트 = 출문</code>. 상차까지는 진행한다</p></div>
+  </div>
+  <p class="res">보류를 걸어도 코일의 자리가 지워지지 않는다. 풀리면 하던 일이 그대로 이어진다.</p>
+</section>
+
+<section class="pg" id="p6">
+  <div class="pgh"><span class="pgn">6</span><div><span class="tag p">문제 ④</span> <span class="tag i">개선</span><h2>프로그램 속의 흐름 → 데이터로 놓인 여정</h2><p>코일마다 거쳐 갈 작업의 줄(여정)을 갖는다. 다음에 어디로 가는지는 프로그램이 아니라 여정에 적혀 있다.</p></div></div>
+  <figure class="flat"><div class="scroll"><svg class="dg" viewBox="0 0 1250 300" width="1250" height="300" role="img" aria-label="코일 한 개의 여정과 지금 위치, 게이트"><defs><marker id="ah-jn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahl-jn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahs-jn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="as-jn" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="asl-jn" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="ass-jn" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M8,0 L0,4 L8,8 Z"/></marker></defs><polyline class="a soft" points="28,52 28,44 340,44 340,52"/><polyline class="a soft" points="364,52 364,44 928,44 928,52"/><polyline class="a soft" points="1036,52 1036,44 1180,44 1180,52" stroke-dasharray="5 4"/><line class="trk done" x1="58" y1="150" x2="562" y2="150"/><line class="trk" x1="562" y1="150" x2="982" y2="150"/><line class="trk fut" x1="982" y1="150" x2="1206" y2="150"/><path class="a loop dash" d="M478,136 C508,84 766.0,84 856.0,120"/><circle class="stn done" cx="58" cy="150" r="10"/><polyline class="chk" points="53.5,150 57,153.5 63,146.5"/><circle class="stn done" cx="142" cy="150" r="10"/><polyline class="chk" points="137.5,150 141,153.5 147,146.5"/><circle class="stn done" cx="226" cy="150" r="10"/><polyline class="chk" points="221.5,150 225,153.5 231,146.5"/><circle class="stn done" cx="310" cy="150" r="10"/><polyline class="chk" points="305.5,150 309,153.5 315,146.5"/><circle class="stn done" cx="394" cy="150" r="10"/><polyline class="chk" points="389.5,150 393,153.5 399,146.5"/><circle class="stn done" cx="478" cy="150" r="10"/><polyline class="chk" points="473.5,150 477,153.5 483,146.5"/><circle class="stn cur" cx="562" cy="150" r="15"/><circle class="stn dotc" cx="562" cy="150" r="6"/><circle class="stn" cx="646" cy="150" r="10"/><circle class="stn" cx="730" cy="150" r="10"/><circle class="stn" cx="814" cy="150" r="10"/><circle class="stn" cx="898" cy="150" r="10"/><circle class="stn" cx="982" cy="150" r="10"/><circle class="stn fut" cx="1066" cy="150" r="10"/><circle class="stn fut" cx="1150" cy="150" r="10"/><circle class="dot end" cx="1212" cy="150" r="8"/><rect class="gate" x="853.0" y="120" width="6" height="60" rx="2"/><circle class="pd on" cx="534" cy="208" r="5"/><circle class="pd on" cx="548" cy="208" r="5"/><circle class="pd on" cx="562" cy="208" r="5"/><circle class="pd" cx="576" cy="208" r="5"/><circle class="pd" cx="590" cy="208" r="5"/><text class="tl" x="184.0" y="36" text-anchor="middle">입고 구간</text><text class="tl" x="646.0" y="36" text-anchor="middle">생산 구간 · 충당 때 붙었다</text><text class="tl" x="1108.0" y="36" text-anchor="middle">출하 구간 · 출하 충당 때 붙는다</text><text class="t" x="58" y="184" text-anchor="middle">입고운송</text><text class="t" x="142" y="184" text-anchor="middle">외관판정</text><text class="t" x="226" y="184" text-anchor="middle">입고</text><text class="t" x="310" y="184" text-anchor="middle">보관</text><text class="t" x="394" y="184" text-anchor="middle">불출</text><text class="t" x="478" y="184" text-anchor="middle">산세</text><text class="tl" x="562" y="184" text-anchor="middle">냉연</text><text class="t" x="646" y="184" text-anchor="middle">소둔</text><text class="t" x="730" y="184" text-anchor="middle">포장</text><text class="t" x="814" y="184" text-anchor="middle">야드이송</text><text class="t" x="898" y="184" text-anchor="middle">종합판정</text><text class="t" x="982" y="184" text-anchor="middle">보관</text><text class="t" x="1066" y="184" text-anchor="middle">출하지시</text><text class="t" x="1150" y="184" text-anchor="middle">상차</text><text class="t" x="1212" y="184" text-anchor="middle">종료</text><text class="twarn" x="667.0" y="86" text-anchor="middle">산세 때 걸린 보류: 재질 시편 미채취</text><text class="twarn" x="856.0" y="208" text-anchor="middle">게이트</text><text class="tl2" x="856.0" y="224" text-anchor="middle">여기는 통과 못 함</text><text class="th" x="562" y="234" text-anchor="middle">냉연 · 3 준비</text><text class="tl2" x="562" y="254" text-anchor="middle">진도 7 / 14 · 레거시로는 G1</text><text class="tn" x="20" y="288" text-anchor="start">지나온 작업은 채워지고, 다음 작업은 여정에 이미 놓여 있다. 보류는 코일을 그 자리에 세우지 않고, 정해 둔 작업 앞에서만 막는다.</text></svg></div></figure>
+  <h3>예외는 세 가지 동작으로 처리한다</h3>
+  <figure class="flat"><div class="scroll"><svg class="dg" viewBox="0 0 1250 330" width="1250" height="330" role="img" aria-label="예외를 처리하는 세 가지 동작"><defs><marker id="ah-mv" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahl-mv" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="ahs-mv" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M0,0 L8,4 L0,8 Z"/></marker><marker id="as-mv" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahp" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="asl-mv" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahpl" d="M8,0 L0,4 L8,8 Z"/></marker><marker id="ass-mv" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ahps" d="M8,0 L0,4 L8,8 Z"/></marker></defs><polyline class="a loop" points="306.0,41.0 318.0,41.0" marker-end="url(#ahl-mv)"/><polyline class="a loop" points="374.0,41.0 386.0,41.0" marker-end="url(#ahl-mv)"/><polyline class="a loop" points="442.0,41.0 454.0,41.0" marker-end="url(#ahl-mv)"/><polyline class="a loop" points="510.0,41.0 522.0,41.0" marker-end="url(#ahl-mv)"/><polyline class="a loop" points="550.0,58.0 550.0,76.0 278.0,76.0 278.0,58.0" marker-end="url(#ahl-mv)"/><polyline class="a " points="772.0,41.0 810.0,41.0" marker-end="url(#ah-mv)"/><polyline class="a " points="902.0,41.0 940.0,41.0" marker-end="url(#ah-mv)"/><polyline class="a " points="1032.0,41.0 1070.0,41.0" marker-end="url(#ah-mv)"/><polyline class="a " points="342.0,149.0 400.0,149.0" marker-end="url(#ah-mv)"/><polyline class="a " points="510.0,149.0 568.0,149.0" marker-end="url(#ah-mv)"/><polyline class="a " points="678.0,149.0 736.0,149.0" marker-end="url(#ah-mv)"/><polyline class="a " points="856.0,149.0 914.0,149.0" marker-end="url(#ah-mv)"/><polyline class="a soft dash" points="390,122 390,176 866,176 866,122 390,122"/><polyline class="a " points="400.0,261.0 486.0,261.0" marker-end="url(#ah-mv)"/><polyline class="a " points="636.0,261.0 722.0,261.0" marker-end="url(#ah-mv)"/><polyline class="a " points="872.0,261.0 958.0,261.0" marker-end="url(#ah-mv)"/><rect class="n lpnk" x="250" y="24" width="56" height="34" rx="7"/><text class="tc" x="278.0" y="45.0" text-anchor="middle">E1</text><rect class="n lpnk" x="318" y="24" width="56" height="34" rx="7"/><text class="tc" x="346.0" y="45.0" text-anchor="middle">F1</text><rect class="n lpnk" x="386" y="24" width="56" height="34" rx="7"/><text class="tc" x="414.0" y="45.0" text-anchor="middle">G1</text><rect class="n lpnk" x="454" y="24" width="56" height="34" rx="7"/><text class="tc" x="482.0" y="45.0" text-anchor="middle">G2</text><rect class="n lpnk" x="522" y="24" width="56" height="34" rx="7"/><text class="tc" x="550.0" y="45.0" text-anchor="middle">G3</text><rect class="n step" x="680" y="24" width="92" height="34" rx="7"/><text class="t" x="726.0" y="45.0" text-anchor="middle">산세</text><circle class="pd on" cx="698" cy="72" r="4"/><circle class="pd on" cx="712" cy="72" r="4"/><circle class="pd on" cx="726" cy="72" r="4"/><circle class="pd on" cx="740" cy="72" r="4"/><circle class="pd on" cx="754" cy="72" r="4"/><rect class="n step" x="810" y="24" width="92" height="34" rx="7"/><text class="t" x="856.0" y="45.0" text-anchor="middle">냉연</text><circle class="pd" cx="828" cy="72" r="4"/><circle class="pd" cx="842" cy="72" r="4"/><circle class="pd" cx="856" cy="72" r="4"/><circle class="pd" cx="870" cy="72" r="4"/><circle class="pd" cx="884" cy="72" r="4"/><rect class="n step" x="940" y="24" width="92" height="34" rx="7"/><text class="t" x="986.0" y="45.0" text-anchor="middle">소둔</text><circle class="pd" cx="958" cy="72" r="4"/><circle class="pd" cx="972" cy="72" r="4"/><circle class="pd" cx="986" cy="72" r="4"/><circle class="pd" cx="1000" cy="72" r="4"/><circle class="pd" cx="1014" cy="72" r="4"/><rect class="n step" x="1070" y="24" width="92" height="34" rx="7"/><text class="t" x="1116.0" y="45.0" text-anchor="middle">포장</text><circle class="pd" cx="1088" cy="72" r="4"/><circle class="pd" cx="1102" cy="72" r="4"/><circle class="pd" cx="1116" cy="72" r="4"/><circle class="pd" cx="1130" cy="72" r="4"/><circle class="pd" cx="1144" cy="72" r="4"/><rect class="n step" x="250" y="132" width="92" height="34" rx="7"/><text class="t" x="296.0" y="153.0" text-anchor="middle">냉연</text><rect class="n hold" x="400" y="132" width="110" height="34" rx="7"/><text class="t" x="455.0" y="153.0" text-anchor="middle">부적합 인출</text><rect class="n hold" x="568" y="132" width="110" height="34" rx="7"/><text class="t" x="623.0" y="153.0" text-anchor="middle">부적합판정</text><rect class="n step" x="736" y="132" width="120" height="34" rx="7"/><text class="t" x="796.0" y="153.0" text-anchor="middle">냉연 (재투입)</text><rect class="n step" x="914" y="132" width="92" height="34" rx="7"/><text class="t" x="960.0" y="153.0" text-anchor="middle">소둔</text><rect class="n lraw" x="250" y="244" width="150" height="34" rx="7"/><text class="t" x="325.0" y="265.0" text-anchor="middle">입고 구간</text><rect class="n lpnk" x="486" y="244" width="150" height="34" rx="7"/><text class="t" x="561.0" y="265.0" text-anchor="middle">생산 구간</text><rect class="n lwht" x="722" y="244" width="150" height="34" rx="7"/><text class="t" x="797.0" y="265.0" text-anchor="middle">출하 구간</text><rect class="n ghost" x="958" y="244" width="150" height="34" rx="7"/><text class="t" x="1033.0" y="265.0" text-anchor="middle">반납 구간</text><text class="th" x="20" y="38" text-anchor="start">고리가 직선이 된다</text><text class="tl2" x="20" y="56" text-anchor="start">다음 공정은 여정의 다음 칸이다</text><text class="tll" x="414" y="90" text-anchor="middle">공정이 바뀌어도 같은 코드로 되돌아감</text><text class="th" x="628" y="46" text-anchor="middle">→</text><text class="th" x="20" y="146" text-anchor="start">끼워 넣기</text><text class="tl2" x="20" y="164" text-anchor="start">부적합 · 재작업 · 재검사</text><text class="tl2" x="628" y="194" text-anchor="middle">부적합이 나면 여정에 작업 세 칸이 끼어든다. 새 코드는 없다.</text><text class="th" x="20" y="258" text-anchor="start">구간 붙이기</text><text class="tl2" x="20" y="276" text-anchor="start">충당 · 출하 · 반납이 여정을 잇는다</text><text class="tll" x="443" y="238" text-anchor="middle">충당</text><text class="tll" x="679" y="238" text-anchor="middle">출하 충당</text><text class="tll" x="915" y="238" text-anchor="middle">반납 요청</text><text class="tl2" x="628" y="306" text-anchor="middle">구간은 미리 다 정해 두지 않는다. 일이 생길 때 그 구간의 작업들이 여정 끝에 붙는다.</text></svg></div></figure>
+  <p class="res">출구 없는 상태가 생기지 않는다. 여정의 마지막 작업이 끝나면 종료이고, 그 전에는 항상 다음 작업이 있다.</p>
+</section>
+
+<section class="pg" id="p7">
+  <div class="pgh"><span class="pgn">7</span><div><span class="tag p">문제 ⑤</span> <span class="tag i">개선</span><h2>외워야 하는 코드 → 읽히는 화면</h2><p>진도는 글자가 아니라 여정 위의 위치로, 작업진행상태는 다섯 칸짜리 점으로 보인다. 아래는 코일 목록 화면의 예시다(코일번호는 가상).</p></div></div>
+  <div class="scroll"><div class="mock"><div class="hd"><span>코일</span><span>형태</span><span>여정 (지나온 작업 · 지금 · 남은 작업)</span><span>지금 하는 일 · 단계</span><span>보류 · 표시</span><span>위치</span><span>옛 코드</span></div><div class="rw"><span class="cn">C24-0817-03</span><span>반제품</span><div class="jb"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="n"></span><span class="n"></span></div><span class="now"><b>냉연 · 3 준비</b><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span>–</span><span>냉연 입측</span><span class="lgc">G1</span></div><div class="rw"><span class="cn">H24-1102-11</span><span>원자재</span><div class="jb"><span class="d"></span><span class="c"></span><span class=""></span><span class=""></span></div><span class="now"><b>외관판정 · 1 대기</b><span class="dots"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></span><span><span class="hb">원자재 성분 미입력 · 게이트 불출</span></span><span>원자재 야드</span><span class="lgc">B1</span></div><div class="rw"><span class="cn">C24-0809-07</span><span>제품</span><div class="jb"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span class=""></span></div><span class="now"><b>종합판정 · 1 대기</b><span class="dots"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></span><span><span class="hb">재질 시험중</span><span class="hb">칼라물성 미입력</span></span><span>제품 야드</span><span class="lgc">LD</span></div><div class="rw"><span class="cn">C24-0730-02</span><span>제품</span><div class="jb"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span></div><span class="now"><b>상차 · 2 편성</b><span class="dots"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></span><span><span class="hb at">보관매출</span></span><span>물류기지</span><span class="lgc">Q1</span></div><div class="rw"><span class="cn">C24-0812-05</span><span>반제품</span><div class="jb"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="n"></span><span class="n"></span></div><span class="now"><b>외주가공 · 4 진행</b><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span></span><span>–</span><span>위탁가공처</span><span class="lgc">U2</span></div></div></div>
+  <div class="vs" style="margin-top:14px">
+    <div class="side p"><span class="tag p">지금</span><h3>진도 글자는 얼마나 왔는지를 말해 주지 않는다</h3><p>진도 G는 "작업중"이지만 몇 번째 공정인지 모른다. 진도 화면과 작업진행상태 화면의 이름도 서로 다르다.</p></div>
+    <div class="side i"><span class="tag i">개선</span><h3>진도가 실제 진도율이 된다</h3><p>여정 14칸 중 7번째처럼 위치가 숫자로 나온다. 작업별·단계별 체류 시간도 같은 데이터에서 나온다. 옛 코드는 이행 기간 동안 계산해서 함께 보여준다.</p></div>
+  </div>
+</section>
+
+<section class="pg" id="p8">
+  <div class="pgh"><span class="pgn">8</span><div><span class="tag p">문제</span> <span class="tag i">개선</span><h2>문제 대비 개선, 한눈에</h2></div></div>
+  <div class="scroll"><table class="sum"><thead><tr><th>문제</th><th>지금</th><th></th><th>개선</th><th>개선 후</th></tr></thead><tbody><tr><td class="p"><b>코드에 다른 정보가 섞여 있다</b></td><td class="n">18 / 56</td><td class="ar">→</td><td class="i"><b>질문마다 자리 하나: 작업, 단계, 보류, 속성</b></td><td class="m">섞임 0</td></tr><tr><td class="p"><b>새 프로세스마다 코드를 발번한다</b></td><td class="n">남은 글자 3</td><td class="ar">→</td><td class="i"><b>작업은 마스터 데이터, 단계는 5개로 영구 고정</b></td><td class="m">발번 0</td></tr><tr><td class="p"><b>보류가 가려지고 늦게 드러난다</b></td><td class="n">동시 1건 · 2곳</td><td class="ar">→</td><td class="i"><b>보류는 건별로 따로, 어느 작업에서나, 게이트로 막는 자리를 정한다</b></td><td class="m">N건 · 모든 작업</td></tr><tr><td class="p"><b>흐름의 규칙이 프로그램 속에 있다</b></td><td class="n">출구 없음 21</td><td class="ar">→</td><td class="i"><b>여정이 데이터다. 다음 작업은 항상 여정에 놓여 있다</b></td><td class="m">출구 없음 0</td></tr><tr><td class="p"><b>같은 코드가 화면마다 다른 말을 한다</b></td><td class="n">이름 일치 3 / 11</td><td class="ar">→</td><td class="i"><b>뜻은 마스터 한 곳. 화면은 여정 위의 위치와 5단계를 그대로 보여준다</b></td><td class="m">정의 1곳</td></tr></tbody></table></div>
+  <div class="kpis" style="max-width:none;margin-top:10px">
+    <div class="kpi"><b>56 <span>→</span> 5</b><p>외워야 하는 상태 값. 다섯 단계는 늘지 않는다</p></div>
+    <div class="kpi"><b>발번 <span>→</span> 0</b><p>새 공정, 새 절차, 새 검사항목, 새 장소에 필요한 새 상태 코드</p></div>
+    <div class="kpi"><b>+16</b><p>지금은 코드가 없어 보이지 않던 순간(포장 중, 상차 중, 판정 중 등)이 그냥 보인다</p></div>
+  </div>
+</section>
+
+<section class="pg" id="p9">
+  <div class="pgh"><span class="pgn">9</span><div><span class="tag i">조건과 결정</span><h2>이 구조가 성립하려면</h2><p>코드 대신 마스터 데이터가 중심이 되므로, 조건과 위험도 거기에 있다.</p></div></div>
+  <div class="three">
+    <div><h3>전제</h3><ul><li>작업과 여정 구간을 관리하는 기준정보 담당이 있어야 한다</li><li>모든 화면, 배치, 인터페이스가 상태를 직접 고치지 않고 이벤트를 보낸다</li><li>다섯 단계에 맞지 않는 일은 단계를 늘리지 않고 작업을 나눈다</li></ul></div>
+    <div><h3>위험</h3><ul><li>현업이 쓰는 일의 이름과 작업 마스터가 어긋나면 화면이 낯설어진다. 작업 목록은 현업과 함께 정한다</li><li>옛 코드로 되돌려 보여주는 규칙이 단순 대응보다 많다. 이행 기간에 날마다 대조한다</li><li>여정 구간 템플릿이 틀리면 코일이 엉뚱한 작업으로 간다. 적용 전에 지난 이력으로 돌려 본다</li></ul></div>
+    <div><h3>결정할 것</h3><ul><li>작업 목록 초안(입고·판정·공정·포장·출하 약 17종)의 확정</li><li>보류 종류별 기본 게이트</li><li>단계 전환을 일으키는 실적 이벤트(스케줄편성, 보급, 투입, 작업완료 등)의 표준</li><li>앞서 만든 스텝 24개 안을 화면 표시용 이름으로 남길지</li></ul></div>
+  </div>
+  <p class="cap" style="padding-top:14px">개선안의 작업 이름, 단계 이름, 게이트 값은 모두 제안이다. 공정 이름(산세, 냉연, 소둔)은 예시이고 실제 공정 코드를 쓴다. 코드별 대응과 근거 숫자는 도식 모음(coil-status-diagrams.html)과 docs/coil-status-journey-model.md에 있다.</p>
+</section>
+
+</main>
+</body>
+</html>
