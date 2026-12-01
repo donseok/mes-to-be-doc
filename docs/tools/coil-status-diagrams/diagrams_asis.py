@@ -46,7 +46,7 @@ def axis_matrix():
     for r,(nm,cls,cs) in enumerate(AXES): row(r+1,nm,cls,cs)
     return s.out()
 
-def deadends():
+def deadends(answers=True):
     ROWS=[(["A3","B3","C3"],"불량·반품판정 원자재는 그 뒤 어디로 가나?","QC10(반품) → CL90 공급사 반품, 또는 ST10 재사용"),
     (["A6","B4"],"판매용 원자재는 어느 출하 흐름을 타나?","ST10 + 용도 = 원자재판매 → SH10 이후 출하 흐름"),
     (["L2","LA~LW (10개)"],"보류가 풀리면 어디로 가나?","보류는 행으로 끝나고 스텝은 QC10 그대로. 0건이면 ST10"),
@@ -56,8 +56,9 @@ def deadends():
     (["W2"],"물류기지에서 출하되면 어디로 이어지나?","SH10(위치 = 물류기지) → SH20 이후"),
     (["U1","T1","W1"],"들어오는 화살표가 없다. 어느 상태에서 넘어오나?","PR20 · ST10 · SH50에서 갈라진다 (갈래 도식)"),
     (["I1"],"마스터에는 있는데 흐름도에 없다. 언제 쓰나?","QC10(반품)으로 통합. 사용 여부 확인 필요")]
-    s=S("de",1250,40+len(ROWS)*58+10,"흐름도에서 출구나 입구가 없는 상태와 To-Be의 답")
-    s.text(20,22,"흐름도의 상태","tl"); s.text(470,22,"그림에 답이 없는 질문","tl"); s.text(880,22,"To-Be의 답","tl")
+    s=S("de" if answers else "de2",1250 if answers else 860,40+len(ROWS)*58+10,"흐름도에서 출구나 입구가 없는 상태")
+    s.text(20,22,"흐름도의 상태","tl"); s.text(470,22,"그림에 답이 없는 질문","tl")
+    if answers: s.text(880,22,"To-Be의 답","tl")
     for r,(cs,q,a) in enumerate(ROWS):
         y=36+r*58; x=20
         for j,c in enumerate(cs):
@@ -65,8 +66,9 @@ def deadends():
             cls="lraw" if c[0] in "ABC" else "lwht"
             s.node(f"c{r}{j}",x,y,w,40,[c],cls); x+=w+8
         s.node(f"q{r}",470,y,350,40,[q],"warnb",code=False)
-        s.node(f"a{r}",880,y,350,40,[a],"step",code=False)
-        s.arrow([(x,y+20),(470,y+20)],cls="loop dash"); s.arrow([(820,y+20),(880,y+20)])
+        s.arrow([(x,y+20),(470,y+20)],cls="loop dash")
+        if answers:
+            s.node(f"a{r}",880,y,350,40,[a],"step",code=False); s.arrow([(820,y+20),(880,y+20)])
     return s.out()
 
 PRGN={"A":6,"B":4,"C":3,"D":1,"E":1,"F":1,"G":3,"H":4,"I":1,"J":1,"K":1,"L":12,"M":1,"N":3,"P":1,"Q":1,"R":2,"S":1,"T":2,"U":4,"W":2,"Z":1}

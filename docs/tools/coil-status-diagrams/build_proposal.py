@@ -1,46 +1,223 @@
-"""coil-status-proposal.html 생성기: 문제 한 페이지 요약 + 문제 대비 개선. `python3 build_proposal.py`"""
-import os, sys, html
+"""coil-status-proposal.html 생성기. 문제 5쪽(쪽마다 문제 하나) + 쉬운 말로 푼 개선안. `python3 build_proposal.py`"""
+import os, sys, html, json
 HERE=os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0,HERE)
 import diagrams_proposal as dp
+import diagrams_asis as da
+from codes_data import C
 e=html.escape
 grid,avail=dp.grid()
+POL=[("어디로 가나?","어디로 갑니까?"),("흐름을 타나?","흐름을 탑니까?"),("어디로 들어오나?","어디로 들어옵니까?"),("인수한 뒤에는?","인수한 뒤에는 어떻게 됩니까?"),("어디로 이어지나?","어디로 이어집니까?"),
+("들어오는 화살표가 없다. 어느 상태에서 넘어오나?","들어오는 화살표가 없습니다. 어디에서 넘어옵니까?"),("마스터에는 있는데 흐름도에 없다. 언제 쓰나?","코드 표에는 있는데 흐름도에 없습니다. 언제 씁니까?"),("그림에 답이 없는 질문","그림에 답이 없는 물음"),
+("원자재 성분 문제는 여기서 생긴다","원자재 성분 문제는 여기서 생깁니다"),("종합판정에서야 보류로 드러난다","종합판정에서야 보류로 드러납니다"),
+("보류가 상태 값이라서, 보류를 걸면 원래 있던 자리(진도)가 지워진다. 풀린 뒤 어디로 돌아갈지는 코드에 없다.",""),
+("'상태' 한 칸에 여섯 종류의 말이 섞여 있다. 대상과 대기를 가르는 기준도 마스터에 없다.","")]
+def pol(svg):
+    for a,b in POL: svg=svg.replace(a,b).replace(html.escape(a,quote=True),b)
+    return svg
 def fig(svg,cap=""): return f'<figure class="flat"><div class="scroll">{svg}</div>'+(f'<figcaption>{cap}</figcaption>' if cap else '')+'</figure>'
 def chip(t,label,x): return f'<span class="chip {t}"><i>{label}</i>{e(x)}</span>'
+def pg(n,pid,tags,title,sub,body): return f'<section class="pg" id="{pid}"><div class="pgh"><span class="pgn">{n}</span><div>{tags}<h2>{title}</h2><p>{sub}</p></div></div>{body}</section>'
+TP=lambda n: f'<span class="tag p">문제 {n}</span>'
+TI=lambda t: f'<span class="tag i">{t}</span>'
+def so(items): return '<div class="so"><h4>그래서 생기는 일</h4><ul>'+"".join(f"<li>{x}</li>" for x in items)+'</ul></div>'
+def easy(t): return f'<div class="easy"><b>쉽게 말하면</b><p>{t}</p></div>'
+def goto(n,t): return f'<p class="goto">이 문제의 개선은 <a href="#p{n}">{n}쪽 {t}</a>에 있습니다.</p>'
+
+# ---------- 문제 쪽 재료 ----------
+KB=[("보류",12),("판정 유형",7),("장소",7),("품질 결과",4),("설비 위치",4),("그 밖 8종류",13)]
+bars="".join(f'<div class="kb"><span>{n}</span><i style="width:{v*7}%"></i><b>{v}</b></div>' for n,v in KB)
+MINI=[("A2","선상통관",["어디까지: 입고 전","통관 상태","있는 곳: 배 위"]),("U4","위탁임가공 입고대기(반제품)",["어디까지: 돌아오는 중","있는 곳: 위탁처","물품형태: 반제품"]),("N2","보관매출 발생",["어디까지: 출하지시 대기","매출 상태"])]
+mini="".join(f'<div class="mini"><div class="exl"><b>{c}</b><span>{e(n)}</span></div><ul>{"".join(f"<li>{e(x)}</li>" for x in xs)}</ul></div>' for c,n,xs in MINI)
 TWOS=[("A2","선상통관"),("B2","불량"),("C2","재고"),("G2","작업 중"),("H2","입측부적합판정 대상"),("L2","종합판정보류"),("N2","보관매출 발생"),("R2","상차대기"),("T2","반납인수 대상"),("U2","위탁임가공 출고완료"),("W2","물류기지 출하대기")]
 twos="".join(f"<span><b>{c}</b>{e(n)}</span>" for c,n in TWOS)
 used=set("ABCDEFGHIJKLMNPQRSTUWZ")
-mini_al="".join(f'<span class="{"" if ch in used else "f"}"></span>' for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-mini_st="".join(f'<span class="{"h" if ch in "LN" else ""}">{ch}</span>' for ch in "ABCDEFGHJKLMNPQRSZ")
+alpha="".join(f'<span class="al {"u" if ch in used else "f"}{" late" if ch=="I" else ""}">{ch}</span>' for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+lsub="".join(f'<span class="al {"u" if ch in "ACDEFHJKLW" else "f"}">{ch}</span>' for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+PAIRS=[("D","원자재 작업대기","D1","불출대상"),("E","지시대기","E1","스케쥴편성 대상"),("F","작업대기","F1","보급 대상"),("K","제품 입고대기","K1","제품야드이송 대상"),("J","포장작업대기","J1","포장작업 대상"),("P","상차편성대기","P1","상차편성대기")]
+pairs="".join(f'<tr class="{"ok" if a==b else "bad"}"><td><b>{p}</b> {e(a)}</td><td><b>{w}</b> {e(b)}</td><td>{"같음" if a==b else "다름"}</td></tr>' for p,a,w,b in PAIRS)
+CAT=[("진도 L","공통: 제품 종합판정","제품종합결과조회: 종합판정 보류"),("진도 Z","공통: 출하완료, 원자재불출완료","제품종합결과조회: 출하완료"),("E1","공통: 스케쥴편성 대상","외주공정: 지시대기"),("Z1","공통: 출하완료, 원자재불출, 스크랩","출하: 출하완료, 원자재불출완료")]
+cat="".join(f'<tr class="bad"><td><b>{c}</b></td><td>{e(a)}</td><td>{e(b)}</td></tr>' for c,a,b in CAT)
+
+# ---------- 개선 쪽 재료 ----------
 ph5="".join(f"<div><b>{n}</b><span>{nm}</span><small>{e(df)}</small></div>" for n,nm,df in dp.PH)
-EX=[("A2","선상통관",[("op","작업","입고운송"),("step","단계","4 진행"),("attr","속성","통관상태 = 선상통관")]),
-("LK","종판보류_Coil재질 불합격(할당)",[("op","작업","종합판정"),("step","단계","1 대기"),("hold","보류","품질 · 재질 · 불합격 · 할당주문 기준")]),
-("U4","위탁임가공 입고대기(반제품)",[("op","작업","외주가공"),("step","단계","5 마감"),("attr","속성","물품형태 = 반제품"),("attr","속성","위치 = 위탁가공처")]),
-("N2","보관매출 발생",[("op","작업","출하지시"),("step","단계","1 대기"),("attr","속성","매출상태 = 보관매출")])]
-ex="".join(f'<div class="rowx"><div class="exl"><b>{c}</b><span>{e(n)}</span></div><div class="exa" aria-hidden="true"></div><div class="exr">{"".join(chip(t,l,x) for t,l,x in ch)}</div></div>' for c,n,ch in EX)
-NP=[("새 도금 라인 가동","공정 구간 코드를 그대로 쓸지 검토, 카테고리마다 행 추가","작업 마스터 1행 + 라우팅","0"),
-("출하 전 재검사 절차 신설","N과 P 사이에 넣을 글자가 없다. 남은 글자를 순서와 무관하게 사용","작업 '출하전검사' 1행 + 출하 구간에 한 칸","0"),
-("품질 항목 '표면조도' 추가","L 아래 미입력·시험중·불합격 코드 2~3개 발번","검사항목 1행. 보류는 조합으로 생긴다","0"),
-("두 번째 물류기지 개설","W3 · W4 발번","위치 마스터 1행","0"),
-("원자재를 위탁가공 보내기 시작","U5(위탁임가공 입고대기(원자재)) 발번","없음. 원자재 코일의 여정에 외주가공 작업이 들어간다","0"),
-("차량 사전예약 절차 신설","Q와 R 사이 코드 추가","상차 작업의 '2 편성'으로 넘어가는 조건에 예약을 추가","0")]
-np="".join(f'<tr><td>{e(a)}</td><td class="p"><span class="bd r">발번</span>{e(b)}</td><td class="i"><span class="bd g">코드 {n}</span>{e(c)}</td></tr>' for a,b,c,n in NP)
-def jb(n,done,cur,dash=0): return '<div class="jb">'+"".join(f'<span class="{"d" if i<done else ("c" if i==cur else ("n" if i>=n-dash else ""))}"></span>' for i in range(n))+'</div>'
+OPS={"입고":[("입고운송","원자재가 오는 중입니다. 입고예정 등록부터 도착까지이고 통관도 여기에 들어갑니다"),("외관판정","도착한 원자재의 겉모습을 보고 판정합니다"),("입고","가입고하고 입고를 확정합니다"),("보관","야드에서 쓸 곳이 정해지기를 기다립니다. 원자재, 반제품, 제품 모두 같습니다"),("반품판정","돌려보낼지를 판정합니다")],
+"생산":[("불출","야드에서 꺼내 공정으로 보냅니다"),("생산 공정","산세, 냉연, 소둔처럼 공정마다 작업 하나입니다. 지금 쓰는 공정 코드를 그대로 씁니다"),("부적합 인출","문제가 발견된 코일을 라인에서 빼냅니다"),("부적합판정","빼낸 코일을 어떻게 할지 판정합니다"),("외주가공","위탁처에 보내 가공하고 돌려받습니다"),("포장","포장합니다"),("야드이송","제품 야드로 옮깁니다"),("종합판정","제품의 품질을 종합해서 판정합니다")],
+"출하":[("출하지시","출하지시를 기다립니다"),("상차","상차편성부터 차량 도착, 상차, 출문 전까지입니다"),("물류기지 이송","물류기지로 옮깁니다"),("반납","나갔던 코일이 되돌아옵니다")]}
+ops="".join(f'<div class="opg {k}"><h3>{k} 구간 <small>{len(v)}종</small></h3><dl>{"".join(f"<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>" for a,b in v)}</dl></div>' for k,v in OPS.items())
+PHX=[("생산 공정 (예: 냉연)",["작업지시는 있고 스케줄에는 아직 없습니다","스케줄에 올랐고 보급을 기다립니다","입측에 도착해 투입을 기다립니다","작업 중입니다","작업이 끝나 출측 처리를 기다립니다"],["E1","F1","G1","G2","G3"]),
+("상차",["출하지시가 났고 상차편성 전입니다","상차편성이 됐고 차량을 기다립니다","차량이 들어와 상차를 기다립니다","상차 중입니다","상차가 끝나 출문을 기다립니다"],["P1","Q1 · R1","R2","코드 없음","S1"]),
+("외관판정",["판정할 차례입니다","","","판정 중입니다","결과가 나와 처분을 기다립니다"],["B1","","","코드 없음","B2"])]
+phx="".join("<tr><th>"+e(n)+"</th>"+"".join((f'<td><p>{e(t)}</p><span class="lg{" none" if c=="코드 없음" else ""}">{"지금: " if c!="코드 없음" else ""}{c}</span></td>' if t else '<td class="na">쓰지 않음</td>') for t,c in zip(ts,cs))+"</tr>" for n,ts,cs in PHX)
+# 변환기 데이터
+PHN={1:"대기",2:"편성",3:"준비",4:"진행",5:"마감"}
+pos={}
+for b,nm,usedp,cells,note in dp.ROWS:
+    for p,txt in cells.items():
+        for tok in txt.split():
+            if tok=="LA~LW":
+                for c in ["LA","LC","LD","LE","LF","LH","LJ","LK","LL","LW"]: pos[c]=(nm,p)
+            elif "(" not in tok: pos[tok]=(nm,p)
+pos["Z1"]=("종료",0)
+conv={}
+for code,name,_,form,extra in C:
+    opn,p=pos[code]
+    if opn.startswith("생산 공정"): opn="생산 공정 (예: 냉연)"
+    xs=[[t,v] for t,v in extra if t!="ent" or v.startswith("부적합")]
+    conv[code]={"n":name,"o":opn,"p":p,"f":form,"x":xs}
+assert len(conv)==56
+btns="".join(f'<button type="button" class="lc" data-c="{c[0]}" id="lc-{c[0]}">{c[0]}</button>' for c in C)
+WALK=[("입고예정을 등록했습니다","입고운송",2,"A1","입고 구간이 시작됩니다"),("배가 도착해 통관 중입니다","입고운송",4,"A2","통관 상태는 코일 정보에 적습니다"),("공장에 도착했습니다","외관판정",1,"B1",""),("외관판정 합격, 가입고했습니다","입고",4,"C1",""),("입고를 확정했습니다","보관",1,"C2",""),
+("작업지시에 충당했습니다","불출",1,"D1","생산 구간이 여정에 붙습니다"),("야드에서 불출했습니다","산세",1,"E1",""),("스케줄에 편성했습니다","산세",2,"F1",""),("입측에 보급했습니다","산세",3,"G1",""),("투입했습니다","산세",4,"G2",""),("작업을 마쳤습니다","산세",5,"G3",""),
+("출측 처리를 마쳤습니다","냉연",1,"E1","지금은 다시 E1입니다. 개선안은 냉연 1입니다"),("냉연을 끝까지 마쳤습니다","포장",1,"J1","냉연 2~5는 산세와 같습니다"),("포장을 마쳤습니다","야드이송",1,"K1",""),("제품 야드에 옮겼습니다","종합판정",1,"LD","재질 시험이 안 끝나 보류 1건이 붙습니다"),
+("시험에 합격했습니다","보관",1,"M1","보류가 0건이 되어 종합판정이 끝납니다"),("주문에 충당했습니다","출하지시",1,"N1","출하 구간이 여정에 붙습니다"),("출하지시를 냈습니다","상차",1,"P1",""),("상차편성을 했습니다","상차",2,"Q1 · R1","차량 상태는 배차 쪽에서 봅니다"),("차량이 들어왔습니다","상차",3,"R2",""),("상차를 시작했습니다","상차",4,"없음","지금은 이 순간을 나타내는 코드가 없습니다"),("상차를 마쳤습니다","상차",5,"S1",""),("출문했습니다","종료",0,"Z1","종료사유 = 출하")]
 def dots(k): return '<span class="dots">'+"".join(f'<i class="{"on" if i<k else ""}"></i>' for i in range(5))+'</span>'
+walk="".join(f'<tr><td class="wn">{i+1}</td><td>{e(ev)}</td><td class="wo"><b>{e(op)}</b>{(" "+str(p)+" "+PHN[p]+dots(p)) if p else ""}</td><td class="lgc">{lg}</td><td class="wm">{e(m)}</td></tr>' for i,(ev,op,p,lg,m) in enumerate(WALK))
+NP=[("새 도금 라인 가동","공정 구간 코드를 그대로 쓸지 검토하고, 카테고리마다 행을 추가합니다","작업 표에 한 줄을 넣고 라우팅에 올립니다"),
+("출하 전 재검사 절차 신설","N과 P 사이에 넣을 글자가 없습니다. 남은 글자를 순서와 무관하게 써야 합니다","작업 표에 '출하전검사' 한 줄, 출하 구간에 한 칸을 넣습니다"),
+("품질 항목 '표면조도' 추가","L 아래에 미입력, 시험중, 불합격 코드를 2~3개 발번합니다","검사항목 표에 한 줄을 넣습니다. 보류는 조합으로 생깁니다"),
+("두 번째 물류기지 개설","W3, W4를 발번합니다","위치 표에 한 줄을 넣습니다"),
+("원자재를 위탁가공 보내기 시작","U5(위탁임가공 입고대기(원자재))를 발번합니다","할 일이 없습니다. 원자재 코일의 여정에 외주가공 작업이 들어갑니다"),
+("차량 사전예약 절차 신설","Q와 R 사이에 코드를 추가합니다","상차 작업이 '2 편성'으로 넘어가는 조건에 예약을 넣습니다")]
+np="".join(f'<tr><td>{e(a)}</td><td class="p"><span class="bd r">발번</span>{e(b)}</td><td class="i"><span class="bd g">코드 0</span>{e(c)}</td></tr>' for a,b,c in NP)
+def jb(n,done,cur,dash=0): return '<div class="jb">'+"".join(f'<span class="{"d" if i<done else ("c" if i==cur else ("n" if i>=n-dash else ""))}"></span>' for i in range(n))+'</div>'
 MOCK=[("C24-0817-03","반제품",jb(14,6,6,2),"냉연 · 3 준비",3,"","냉연 입측","G1"),
-("H24-1102-11","원자재",jb(4,1,1),"외관판정 · 1 대기",1,'<span class="hb">원자재 성분 미입력 · 게이트 불출</span>',"원자재 야드","B1"),
+("H24-1102-11","원자재",jb(4,1,1),"외관판정 · 1 대기",1,'<span class="hb">원자재 성분 미입력 · 불출 앞에서 막음</span>',"원자재 야드","B1"),
 ("C24-0809-07","제품",jb(12,10,10),"종합판정 · 1 대기",1,'<span class="hb">재질 시험중</span><span class="hb">칼라물성 미입력</span>',"제품 야드","LD"),
 ("C24-0730-02","제품",jb(14,13,13),"상차 · 2 편성",2,'<span class="hb at">보관매출</span>',"물류기지","Q1"),
 ("C24-0812-05","반제품",jb(13,6,6,2),"외주가공 · 4 진행",4,"","위탁가공처","U2")]
 mock="".join(f'<div class="rw"><span class="cn">{c}</span><span>{f}</span>{j}<span class="now"><b>{e(now)}</b>{dots(k)}</span><span>{h or "–"}</span><span>{e(loc)}</span><span class="lgc">{lg}</span></div>' for c,f,j,now,k,h,loc,lg in MOCK)
-SUM=[("코드에 다른 정보가 섞여 있다","18 / 56","질문마다 자리 하나: 작업, 단계, 보류, 속성","섞임 0"),
-("새 프로세스마다 코드를 발번한다","남은 글자 3","작업은 마스터 데이터, 단계는 5개로 영구 고정","발번 0"),
-("보류가 가려지고 늦게 드러난다","동시 1건 · 2곳","보류는 건별로 따로, 어느 작업에서나, 게이트로 막는 자리를 정한다","N건 · 모든 작업"),
-("흐름의 규칙이 프로그램 속에 있다","출구 없음 21","여정이 데이터다. 다음 작업은 항상 여정에 놓여 있다","출구 없음 0"),
-("같은 코드가 화면마다 다른 말을 한다","이름 일치 3 / 11","뜻은 마스터 한 곳. 화면은 여정 위의 위치와 5단계를 그대로 보여준다","정의 1곳")]
-summ="".join(f'<tr><td class="p"><b>{e(p)}</b></td><td class="n">{e(n)}</td><td class="ar">→</td><td class="i"><b>{e(i)}</b></td><td class="m">{e(m)}</td></tr>' for p,n,i,m in SUM)
-NAV=[("p1","문제 요약"),("p2","개선의 핵심"),("p3","① 섞인 정보"),("p4","② 발번"),("p5","③ 보류"),("p6","④ 흐름"),("p7","⑤ 화면"),("p8","한눈에"),("p9","조건과 결정")]
-nav='<b>문제</b>'+f'<a href="#p1">1 {NAV[0][1]}</a>'+'<b class="g">개선</b>'+"".join(f'<a href="#{i}">{n+2} {e(t)}</a>' for n,(i,t) in enumerate(NAV[1:]))
+SUM=[(1,"코드 하나가 너무 많은 것을 말합니다","진행만 담은 코드 18 / 56","물음마다 자리를 따로 둡니다: 작업, 단계, 보류, 코일 정보","섞임 0",7),
+(2,"새 일이 생길 때마다 코드를 만들어야 합니다","남은 글자 3","작업은 표에 한 줄, 단계는 다섯 개로 고정합니다","발번 0",14),
+(3,"보류가 가려지고 늦게 드러납니다","동시에 1건, 걸 수 있는 곳 2곳","보류는 건마다 따로, 어느 작업에서나 겁니다. 막을 자리도 정합니다","여러 건, 모든 작업",11),
+(4,"다음에 어디로 가는지가 프로그램 속에만 있습니다","출구 없는 코드 21 / 55","코일마다 여정을 갖습니다. 다음 작업이 여정에 적혀 있습니다","출구 없는 상태 0",12),
+(5,"같은 코드가 화면마다 다른 말을 합니다","이름이 같은 쌍 3 / 11","뜻은 표 한 곳에 두고, 화면은 여정 위의 위치와 다섯 단계를 보여줍니다","정의 1곳",15)]
+summ="".join(f'<tr><td class="p"><b>문제 {n}. {e(p)}</b></td><td class="n">{e(x)}</td><td class="ar">→</td><td class="i"><b>{e(i)}</b> <a href="#p{to}">{to}쪽</a></td><td class="m">{e(m)}</td></tr>' for n,p,x,i,m,to in SUM)
+FAQ=[("코드를 전부 새로 외워야 하나요?","외울 것은 숫자 다섯 개뿐입니다. 작업 이름은 냉연, 포장, 상차처럼 지금 현장에서 쓰는 말 그대로입니다."),
+("지금 쓰는 E1, G2 같은 코드는 못 보게 되나요?","이행 기간에는 화면에 옛 코드를 함께 보여줍니다. 시스템이 작업과 단계에서 옛 코드를 계산합니다. 사람이 따로 입력하지 않습니다."),
+("진도코드는 없어지나요?","진도는 '여정에서 몇 번째 일인가'로 바뀝니다. 글자 하나 대신 '14칸 중 7번째'처럼 실제 진도율이 나옵니다."),
+("다섯 단계를 다 쓰지 않는 일도 있나요?","있습니다. 포장은 대기와 진행만 씁니다. 작업마다 쓰는 단계만 씁니다."),
+("다섯 단계로 모자라는 일이 생기면요?","단계를 늘리지 않고 일을 둘로 나눕니다. 예를 들어 보급을 따로 봐야 하면 '보급'을 작업으로 만듭니다. 그래야 숫자의 뜻이 어디서나 같게 유지됩니다."),
+("보류가 걸렸는데 작업이 계속되면 위험하지 않나요?","보류마다 어디서 막을지를 정합니다. 바로 멈춰야 하는 보류는 지금 자리에서 막도록 정하면 됩니다. 정하지 않은 보류가 생기지 않게 기본값을 둡니다."),
+("새 공정이 생기면 누가 무엇을 하나요?","기준정보 담당이 작업 표에 한 줄을 넣고 라우팅에 올립니다. 상태 코드 발번과 프로그램 수정은 없습니다."),
+("지금 리포트와 ERP 인터페이스는 어떻게 되나요?","옛 코드를 계산해서 그대로 넘겨 줄 수 있습니다. 받는 쪽은 준비되는 대로 새 값으로 바꾸면 됩니다.")]
+faq="".join(f'<div><h4>{e(q)}</h4><p>{e(a)}</p></div>' for q,a in FAQ)
+NAV=[("p1","섞인 정보"),("p2","발번"),("p3","보류"),("p4","흐름"),("p5","이름"),("p6","한눈에"),("p7","세 가지 물음"),("p8","작업"),("p9","다섯 단계"),("p10","옛 코드 찾기"),("p11","보류"),("p12","여정"),("p13","따라가 보기"),("p14","새 일이 생기면"),("p15","화면"),("p16","문제 대비 개선"),("p17","자주 묻는 것"),("p18","조건과 순서")]
+nav='<b>문제</b>'+"".join(f'<a href="#{i}">{n+1} {e(t)}</a>' for n,(i,t) in enumerate(NAV[:5]))+'<b class="g">개선</b>'+"".join(f'<a href="#{i}">{n+6} {e(t)}</a>' for n,(i,t) in enumerate(NAV[5:]))
+idx="".join(f'<a href="#p{n}"><b>{n}</b><span>{e(t)}</span><em>{e(x)}</em></a>' for n,t,x in [(1,"코드 하나가 너무 많은 것을 말합니다","18 / 56"),(2,"새 일이 생길 때마다 코드를 만들어야 합니다","남은 글자 3"),(3,"보류가 가려지고 늦게 드러납니다","한 번에 1건"),(4,"다음에 어디로 가는지가 프로그램 속에만 있습니다","21 / 55"),(5,"같은 코드가 화면마다 다른 말을 합니다","3 / 11쌍")])
+
+P=[]
+# ===== 문제 1~5 =====
+P.append(pg(1,"p1",TP(1),"코드 하나가 너무 많은 것을 말합니다","상태 코드는 \"이 코일이 어디까지 왔나\"만 말하면 됩니다. 그런데 지금의 코드에는 다른 정보가 함께 들어 있습니다.",
+f'''<h3>예: 코드 LK 하나에 들어 있는 것</h3>{fig(dp.dissect(),"코드 하나가 네 가지 물음에 한꺼번에 답합니다. 넷 중 하나만 달라져도 다른 코드가 필요합니다.")}
+<div class="vs"><div><h3>다른 코드도 마찬가지입니다</h3><div class="minis">{mini}</div></div>
+<div><h3>56개를 세어 보면</h3><div class="bigline"><b>18</b><span>개만 \"어디까지 왔나\"만 말합니다.<br>나머지 38개에는 아래 정보가 섞여 있습니다.</span></div><div class="kbs">{bars}</div><p class="cap">정보 종류별로 그것을 담고 있는 코드 수입니다. 두 종류를 한꺼번에 담은 코드도 9개 있습니다.</p></div></div>
+{so(["값이 하나 늘면 코드가 여러 개 늡니다. 위탁임가공 입고대기는 제품(U3)과 반제품(U4)으로 이미 둘입니다. 원자재도 위탁을 보내면 U5가 필요합니다.","한 가지를 찾는 데 코드 여러 개를 알아야 합니다. \"판정을 기다리는 코일 전체\"를 보려면 B1, B3, C3, H2, H4, I1, L1 일곱 개를 알아야 합니다.","코드만 봐서는 답할 수 없는 것이 생깁니다. 공정 구간의 코드(E1~G3)는 원자재인지 반제품인지를 말해 주지 않습니다."])}{goto(7,"세 가지 물음")}'''))
+P.append(pg(2,"p2",TP(2),"새 일이 생길 때마다 코드를 새로 만들어야 합니다","코드값 자체에 순서와 소속을 담았기 때문입니다. 글자는 업무 순서대로, 숫자는 그 글자 밑에 매겼습니다.",
+f'''<div class="vs"><div><h3>글자: 26개 중 22개를 썼습니다</h3><div class="alpha">{alpha}</div><p class="cap">점선이 남은 글자입니다. O는 숫자 0과 헷갈려 쓰기 어렵습니다. 쓸 수 있는 글자는 V, X, Y 셋입니다. I는 알파벳으로는 H와 J 사이인데 순차는 맨 뒤(22번)입니다. 나중에 빈 글자를 가져다 쓴 흔적입니다.</p>
+<h3>예: 출하 전 재검사를 넣으려면</h3><div class="gapx"><span>M</span><span>N</span><span class="q">?</span><span>P</span><span>Q</span></div><p class="cap">출하지시(N)와 상차편성(P) 사이에 넣어야 하는데 그 사이에는 글자가 없습니다. 뒤쪽 빈 글자를 쓰면 글자 순서가 업무 순서와 어긋납니다.</p></div>
+<div><h3>숫자: 같은 숫자인데 뜻이 다 다릅니다</h3><p class="sub">둘째 자리가 \"2\"인 코드 11개의 뜻입니다.</p><div class="twos">{twos}</div>
+<h3>L 아래의 영문 둘째 자리</h3><div class="alpha sm">{lsub}</div><p class="cap">종합판정 보류 사유에는 숫자 대신 영문을 썼습니다. A, C, D, E, F, H, J, K, L, W를 썼고 B, G, I는 건너뛰었습니다. 건너뛴 이유는 코드 표에 없습니다.</p></div></div>
+{so(["새 일이 생기면 코드를 만들고, 그 뜻을 새로 정하고, 화면 영역(카테고리)마다 같은 행을 다시 넣어야 합니다.","품질 검사항목이 하나 늘면 L 아래에 미입력, 시험중, 불합격 코드가 두세 개씩 늡니다.","사람이 56개의 뜻을 하나하나 외워야 합니다. 규칙으로 미루어 알 수 있는 것이 없습니다."])}{goto(14,"새 일이 생기면")}'''))
+P.append(pg(3,"p3",TP(3),"보류가 가려지고, 늦게 드러납니다","보류가 상태 값 가운데 하나라서 생기는 문제입니다. 세 가지로 나타납니다.",
+f'''<h3>첫째, 보류가 두 건이어도 하나만 남습니다</h3>{fig(dp.legacy_timeline(),"코일 하나는 상태 값을 하나만 가집니다. 재질 시험중(LD)이 저장되면 같은 때 걸린 칼라물성 미입력(LH)은 저장할 자리가 없습니다.")}
+<h3>둘째, 보류를 걸 수 있는 자리가 두 곳뿐입니다</h3>{fig(pol(da.holdmap()),"보류를 뜻하는 코드는 종합판정(L) 아래 11개와 출하보류(N3)뿐입니다. 노란 상자가 그 두 곳입니다.")}
+<h3>셋째, 보류를 걸면 원래 자리가 지워집니다</h3><p class="sub">상차편성까지 간 코일(P1)을 보류하려면 상태를 보류 코드로 바꿔야 합니다. 그 순간 P1이었다는 사실이 사라집니다. 풀린 뒤 어디로 돌려보낼지는 사람이 기억해야 합니다.</p>
+{so(["가려진 보류를 놓치면 문제가 남은 코일이 다음 단계로 넘어갈 수 있습니다.","원자재 성분 미입력(LA)과 불합격(LC)이 제품 종합판정 아래에 있습니다. 코드로는 모든 공정을 거친 뒤에야 멈춥니다.","공정 중이거나 출하지시 뒤에 생긴 문제는 코드로 멈출 방법이 없습니다."])}{goto(11,"보류")}'''))
+P.append(pg(4,"p4",TP(4),"다음에 어디로 가는지가 프로그램 속에만 있습니다","코드 표에는 코드와 이름만 있습니다. \"이 상태 다음은 무엇인가\"는 화면과 배치 프로그램 안에 흩어져 있습니다.",
+f'''<h3>흐름도에서 나갈 길이나 들어올 길이 없는 상태</h3>{fig(pol(da.deadends(False)),"현업 흐름도의 코드 55개 가운데 21개는 나가는 화살표가 없습니다. 위탁임가공, 반납, 물류기지 세 갈래는 들어오는 화살표가 없습니다. 빨간 점선은 그림에 없는 연결입니다.")}
+<h3>공정이 바뀌어도 같은 코드로 돌아옵니다</h3>{fig(dp.loop5(),"다음 공정으로 갈 때도, 부적합 판정이 끝났을 때도 E1(스케쥴편성 대상)로 돌아옵니다.")}
+{so(["새 프로세스를 넣으려면 상태를 바꾸는 프로그램을 모두 찾아 고쳐야 합니다. 코드 발번에 개발이 따라붙는 이유입니다.","다음 상태를 아는 사람은 그 프로그램을 아는 사람뿐입니다.","작업 중(G2)은 하나뿐이라, 코드만으로는 지금 몇 번째 공정인지 알 수 없습니다."])}{goto(12,"여정")}'''))
+P.append(pg(5,"p5",TP(5),"같은 코드가 화면마다 다른 말을 합니다","코드의 뜻을 한 곳에 정해 두지 않고, 화면 영역(카테고리)마다 행을 복사해 쓰기 때문입니다.",
+f'''<div class="vs"><div><h3>진도와 작업진행상태의 이름이 다릅니다</h3><p class="sub">하위 코드가 하나뿐인 진도는 작업진행상태와 같은 것을 가리킵니다. 그런 쌍이 11개인데 이름이 같은 것은 3개입니다.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>진도코드</th><th>작업진행상태</th><th></th></tr></thead><tbody>{pairs}</tbody></table></div></div>
+<div><h3>화면 영역마다 이름이 다릅니다</h3><p class="sub">복사한 행 43개 가운데 4개는 이름이 달라졌습니다.</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>코드</th><th>한 곳에서는</th><th>다른 곳에서는</th></tr></thead><tbody>{cat}</tbody></table></div>
+<h3>정렬 순서(순차)도 비어 있습니다</h3><div class="bigline"><b>1</b><span>개만 순차가 입력돼 있습니다 (공통 56개 중).<br>화면은 코드값 순서에 기대어 정렬합니다.</span></div></div></div>
+{fig(pol(da.naming()),"이름의 끝말을 종류별로 세었습니다. \"상태\" 한 칸에 기다리는 일, 판정 결과, 일어난 일, 놓인 상태가 함께 들어 있습니다. \"대상\"과 \"대기\"를 가르는 기준도 코드 표에 없습니다.")}
+{so(["같은 코일을 두고 진도 화면은 \"원자재 작업대기\", 작업진행상태 화면은 \"불출대상\"이라고 합니다.","코드값만 주고받는 인터페이스는 어느 화면의 뜻인지 알 수 없습니다.","새로 온 사람에게 코드를 가르치기 어렵고, 화면마다 정렬과 집계가 달라집니다."])}{goto(15,"화면")}'''))
+# ===== 개선 6~18 =====
+P.append(pg(6,"p6",TI("개선"),"개선안을 한 문장으로","문제 다섯 가지는 한 가지 원인에서 나옵니다. 코드 한 칸에 모든 것을 담고, 그 코드값에 순서와 소속까지 담았습니다. 그래서 개선도 한 가지입니다.",
+f'''<p class="motto">글자는 <b>하는 일</b>, 숫자는 <b>그 일의 진행</b>.<br>숫자의 뜻은 어디서나 같습니다.</p>
+<div class="vs"><div class="side p"><span class="tag p">지금</span><h3>코드 하나가 전부를 말합니다</h3><div class="exl one"><b>G1</b><span>투입 대상</span></div><p>G는 \"작업중\"이라는 진도, 1은 그 밑의 첫 번째 상태입니다. 숫자 1의 뜻은 글자마다 다릅니다. 어느 공정인지는 코드에 없습니다.</p></div>
+<div class="side i"><span class="tag i">개선</span><h3>둘로 나눠 말합니다</h3><div class="exl one two"><b>냉연</b><em>3</em><span>냉연을 할 준비가 됐습니다</span></div><p>\"냉연\"은 하는 일입니다. \"3\"은 준비 단계이고, 포장 3이든 상차 3이든 뜻이 같습니다.</p></div></div>
+<h3>이렇게 바뀝니다</h3>
+<div class="kpis" style="max-width:none"><div class="kpi"><b>56 <span>→</span> 5</b><p>외워야 하는 상태 값. 다섯 단계만 알면 됩니다</p></div><div class="kpi"><b>발번 <span>→</span> 0</b><p>새 공정, 새 절차, 새 검사항목, 새 장소가 생겨도 상태 코드는 만들지 않습니다</p></div><div class="kpi"><b>1건 <span>→</span> 여러 건</b><p>보류는 건마다 따로 걸리고 따로 풀립니다</p></div></div>
+<p class="res">7쪽부터 차례로 설명합니다. 세 가지 물음(7) → 작업(8) → 다섯 단계(9) → 옛 코드 찾기(10) → 보류(11) → 여정(12) → 코일 한 개 따라가 보기(13).</p>'''))
+P.append(pg(7,"p7",TI("개선")+" <span class=\"tag p\">문제 1의 답</span>","코일의 상태를 세 가지 물음으로 나눕니다","지금은 코드 하나가 여러 물음에 한꺼번에 답합니다. 개선안은 물음마다 답하는 자리를 따로 둡니다.",
+f'''{easy("건강검진을 떠올려 보세요. 검진을 받는 사람의 상태는 \"X-ray 차례이고, 검사실 앞에서 기다리는 중이고, 금식을 안 해서 내시경은 못 받는다\"처럼 세 마디로 말합니다. 코일도 똑같이 말할 수 있습니다.")}
+{fig(dp.analogy(),"위는 건강검진, 아래는 코일입니다. 같은 자리에 같은 물음이 놓입니다.")}
+<div class="q3">
+<div class="s"><small>물음 1</small><h4>무슨 일 차례인가</h4><p><b>작업</b>이 답합니다. 냉연, 포장, 상차 같은 일의 이름입니다.</p><span class="fix">표에 한 줄씩 관리</span></div>
+<div class="s"><small>물음 2</small><h4>그 일이 어디까지 됐나</h4><p><b>진행 단계</b>가 답합니다. 대기, 편성, 준비, 진행, 마감.</p><span class="fix">다섯 개로 고정</span></div>
+<div class="h"><small>물음 3</small><h4>무엇이 막고 있나</h4><p><b>보류</b>가 답합니다. 없을 수도, 여러 건일 수도 있습니다.</p><span class="fix">건마다 따로</span></div>
+<div class="a"><small>그 밖에</small><h4>무엇이고 어디에 있나</h4><p><b>코일 정보</b>가 답합니다. 원자재·반제품·제품, 위치, 품질, 매출 상태.</p><span class="fix">각자 제 칸에</span></div></div>
+<h3>문제 1의 LK를 다시 쓰면</h3>
+<div class="rowx"><div class="exl"><b>LK</b><span>종판보류_Coil재질 불합격(할당)</span></div><div class="exa" aria-hidden="true"></div><div class="exr">{chip("op","작업","종합판정")}{chip("step","단계","1 대기")}{chip("hold","보류","품질 · 재질 · 불합격 · 할당주문 기준")}{chip("attr","코일 정보","물품형태 = 제품")}</div></div>
+<p class="res">보류가 풀리거나 위치가 바뀌어도 작업과 단계는 그대로입니다. 서로 건드리지 않습니다.</p>'''))
+P.append(pg(8,"p8",TI("개선"),"첫째, 하는 일: 작업","작업은 코일에 하는 일의 이름입니다. 공정 코드 표처럼 표에 한 줄씩 적어 관리합니다. 초안은 17종입니다.",
+f'''<div class="opsg">{ops}</div>
+{easy("작업은 건강검진의 검사실과 같습니다. 새 검사가 생기면 검사실 목록에 한 줄을 넣습니다. 번호표 체계를 바꾸지는 않습니다.")}
+<div class="vs"><div class="side i"><h3>작업 표에 적는 것</h3><ul><li>이름과 코드 (공정은 지금의 공정 코드)</li><li>다섯 단계 가운데 쓰는 단계</li><li>단계를 넘기는 실적 (예: 투입 실적이 오면 4 진행으로)</li><li>맡은 조직과 화면</li></ul></div>
+<div class="side i"><h3>작업을 정하는 기준</h3><ul><li>코일이 그 일을 기다리는 자리가 따로 있습니까</li><li>현장이 그 목록을 따로 봐야 합니까</li><li>둘 다 \"예\"이면 작업입니다. 아니면 코일 정보나 보류입니다</li></ul></div></div>
+<p class="cap">작업 이름은 초안입니다. 현업이 쓰는 말에 맞춰 함께 정합니다. \"반납\"이 무엇이 어디로 돌아오는 것인지는 확인이 필요합니다.</p>'''))
+P.append(pg(9,"p9",TI("개선")+" <span class=\"tag p\">문제 2의 답</span>","둘째, 그 일의 진행: 다섯 단계","어떤 일이든 진행은 다섯 단계로 말합니다. 이 다섯 개는 늘리지 않습니다.",
+f'''<div class="ph5 lg">{ph5}</div>
+<h3>세 가지 일로 보는 다섯 단계</h3><p class="sub">일은 달라도 숫자의 뜻은 같습니다. 칸 아래의 작은 글씨는 그 자리에 해당하는 지금의 코드입니다.</p>
+<div class="scroll"><table class="phx"><thead><tr><th></th><th>1 대기</th><th>2 편성</th><th>3 준비</th><th>4 진행</th><th>5 마감</th></tr></thead><tbody>{phx}</tbody></table></div>
+{easy("검사실마다 순서는 같습니다. 차례가 됨 → 번호표를 받음 → 검사실 앞에 섬 → 검사 중 → 검사 후 정리. 채혈이든 X-ray든 같습니다.")}
+<div class="vs"><div class="side i"><h3>읽는 법</h3><ul><li><b>냉연 3</b> = 냉연을 할 준비가 됐습니다</li><li><b>상차 2</b> = 상차편성이 됐습니다</li><li><b>포장 4</b> = 포장하는 중입니다</li><li>5 마감이 끝나면 다음 작업의 1 대기로 넘어갑니다</li></ul></div>
+<div class="side i"><h3>지켜야 할 약속</h3><ul><li>작업마다 쓰는 단계만 씁니다. 포장은 1과 4만 씁니다</li><li>다섯 단계는 늘리지 않습니다</li><li>더 잘게 봐야 하면 일을 둘로 나눕니다</li></ul></div></div>'''))
+P.append(pg(10,"p10",TI("개선"),"지금 쓰는 코드는 어디로 갑니까","지금의 코드 56개를 \"작업 × 단계\" 표에 놓았습니다. 세로는 작업, 가로는 다섯 단계입니다. 칸 안의 글자가 그 자리에 해당하는 지금의 코드입니다.",
+f'''{fig(grid,"점선 칸은 그 작업이 쓰는 단계인데 지금은 코드가 없는 자리입니다. 포장 중, 상차 중, 판정 중 같은 순간이며 "+str(avail)+"칸입니다. 개선안에서는 따로 만들지 않아도 보입니다.")}
+<h3>아는 코드를 눌러 보세요</h3>
+<div class="conv"><div class="cbtns">{btns}</div><aside class="detail" id="detail" aria-live="polite"></aside></div>
+<p class="cap">생산 공정은 한 줄로 그렸지만 실제로는 산세, 냉연, 소둔처럼 공정마다 한 줄입니다. 공정이 늘어도 가로 다섯 칸은 그대로입니다.</p>'''))
+P.append(pg(11,"p11",TI("개선")+" <span class=\"tag p\">문제 3의 답</span>","셋째, 막는 것: 보류","보류를 상태 값에서 떼어 냅니다. 코일은 제 자리(작업과 단계)를 그대로 갖고, 보류는 그 위에 건마다 따로 붙습니다.",
+f'''{fig(dp.holds(),"문제 3의 같은 코일입니다. 위는 지금, 아래는 개선 후입니다. 보류 두 건이 각자 걸리고 각자 풀립니다.")}
+<h3>어디서 막을지를 보류마다 정합니다</h3>
+{easy("금식을 안 했다고 검진을 통째로 멈추지 않습니다. 내시경 앞에서만 막고, 채혈과 X-ray는 그대로 받습니다. 보류도 막을 자리를 정해 두면 그 앞까지는 일이 계속됩니다. 이 막는 자리를 게이트라고 부릅니다.")}
+<div class="gates">
+<div><b>원자재 성분 미입력</b><p>지금: 제품 종합판정에서야 멈춥니다 (LA)</p><p>개선: 입고 때 걸고 <code>불출 앞</code>에서 막습니다. 투입하기 전에 해결됩니다</p></div>
+<div><b>재질 시험중</b><p>지금: 종합판정 보류 (LD)</p><p>개선: <code>출하지시 앞</code>에서 막습니다. 포장과 야드이송은 계속합니다</p></div>
+<div><b>출하 보류</b><p>지금: 출하지시 대기(N1)에서만 걸 수 있습니다 (N3)</p><p>개선: 어느 작업에서나 걸고 <code>상차 앞</code>에서 막습니다</p></div>
+<div><b>바로 멈춰야 하는 불합격</b><p>지금: 종합판정 보류 (LF, LJ, LW 등)</p><p>개선: <code>지금 자리</code>에서 막습니다. 처분을 정할 때까지 넘어가지 않습니다</p></div></div>
+<div class="vs" style="margin-top:14px"><div class="side i"><h3>보류 한 건에 적는 것</h3><ul><li>종류 (품질, 출하, 영업, 여신)</li><li>사유. 품질은 검사항목과 결과의 조합입니다 (재질 + 시험중)</li><li>막는 자리</li><li>건 사람과 시각, 푼 사람과 시각, 푼 이유</li></ul></div>
+<div class="side i"><h3>달라지는 것</h3><ul><li>보류가 몇 건이든 모두 보입니다</li><li>어느 작업에서나 걸 수 있습니다</li><li>걸어도 코일의 자리가 지워지지 않습니다. 풀리면 하던 일이 이어집니다</li><li>검사항목이 늘어도 코드를 만들지 않습니다</li></ul></div></div>'''))
+P.append(pg(12,"p12",TI("개선")+" <span class=\"tag p\">문제 4의 답</span>","넷째, 가는 길: 여정","코일마다 거쳐 갈 작업을 차례대로 적은 줄을 갖습니다. 이것을 여정이라고 부릅니다. 다음에 어디로 가는지는 프로그램이 아니라 여정에 적혀 있습니다.",
+f'''{fig(dp.journey(),"초록으로 채워진 곳이 지나온 작업, 큰 동그라미가 지금, 빈 동그라미가 남은 작업입니다. 빨간 막대는 보류가 막는 자리입니다.")}
+<div class="vs"><div class="side i"><h3>여정은 구간씩 붙습니다</h3><ul><li><b>입고 구간</b>: 입고예정을 등록할 때</li><li><b>생산 구간</b>: 작업지시에 충당할 때. 공정 순서는 작업지시의 라우팅에서 옵니다</li><li><b>출하 구간</b>: 주문에 충당할 때</li><li>앞일을 미리 다 정하지 않아도 됩니다</li></ul></div>
+<div class="side i"><h3>진도가 숫자로 나옵니다</h3><ul><li>여정 14칸 중 7번째처럼 실제 위치가 나옵니다</li><li>작업마다, 단계마다 머문 시간이 남습니다</li><li>마지막 작업이 끝나면 종료입니다. 그 전에는 항상 다음 작업이 있습니다</li></ul></div></div>
+<h3>예외는 세 가지 동작으로 처리합니다</h3>
+{fig(dp.moves(),"다음 공정은 여정의 다음 칸입니다. 부적합이 나면 여정에 칸이 끼어듭니다. 충당, 출하, 반납은 구간을 붙입니다.")}'''))
+P.append(pg(13,"p13",TI("개선"),"코일 한 개를 처음부터 끝까지 따라가 봅니다","원자재로 들어와 산세와 냉연을 거쳐 제품으로 나가는 코일입니다. 일이 생길 때마다 작업과 단계가 어떻게 바뀌는지, 지금의 코드로는 무엇이었는지를 나란히 적었습니다.",
+f'''<div class="scroll"><table class="walk"><thead><tr><th></th><th>현장에서 생긴 일</th><th>개선안: 작업 · 단계</th><th>지금의 코드</th><th>눈여겨볼 점</th></tr></thead><tbody>{walk}</tbody></table></div>
+<p class="res">현장이 하는 일은 지금과 같습니다. 달라지는 것은 그 일이 기록되는 방식입니다. 실적이 들어오면 시스템이 단계를 넘깁니다.</p>
+<p class="cap">공정을 거친 뒤 코일 번호가 바뀌는지는 확인이 필요합니다. 바뀌더라도 흐름은 같고, 투입한 코일과 나온 코일을 이어서 기록합니다.</p>'''))
+P.append(pg(14,"p14",TI("개선")+" <span class=\"tag p\">문제 2의 답</span>","새 일이 생기면 무엇을 합니까","상태 코드를 만들지 않습니다. 표에 한 줄을 넣습니다.",
+f'''<h3>예: 출하 전 재검사를 넣는다면</h3>{fig(dp.insert_example(),"지금은 N과 P 사이에 넣을 글자가 없던 그 경우입니다.")}
+<h3>여섯 가지 경우</h3><div class="scroll"><table class="np"><thead><tr><th>생긴 일</th><th>지금 해야 하는 일</th><th>개선 후 해야 하는 일</th></tr></thead><tbody>{np}</tbody></table></div>
+<p class="res">늘어나는 것은 표의 행입니다. 상태 코드와 프로그램은 늘지 않습니다.</p>'''))
+P.append(pg(15,"p15",TI("개선")+" <span class=\"tag p\">문제 5의 답</span>","화면은 이렇게 보입니다","코드의 뜻은 작업 표 한 곳에만 둡니다. 화면은 여정 위의 위치와 다섯 단계를 그대로 보여주므로 외울 것이 없습니다. 아래는 코일 목록의 예시입니다(코일번호는 가상).",
+f'''<div class="scroll"><div class="mock"><div class="hd"><span>코일</span><span>형태</span><span>여정</span><span>지금 하는 일 · 단계</span><span>보류 · 표시</span><span>위치</span><span>옛 코드</span></div>{mock}</div></div>
+<div class="legend3"><div><div class="jb" style="width:120px"><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span class="n"></span></div><p><b>여정 막대</b> 채워진 칸은 지나온 작업, 테두리 칸은 지금, 회색은 남은 작업, 점선은 아직 붙지 않은 구간입니다</p></div>
+<div>{dots(3)}<p><b>점 다섯 개</b> 채워진 점의 수가 단계입니다. 셋이면 3 준비입니다</p></div>
+<div><span class="hb">재질 시험중</span><p><b>노란 표시</b> 걸려 있는 보류입니다. 건수만큼 보입니다</p></div>
+<div><span class="lgc">G1</span><p><b>옛 코드</b> 이행 기간에 시스템이 계산해서 함께 보여줍니다</p></div></div>
+<div class="vs" style="margin-top:14px"><div class="side p"><span class="tag p">지금</span><h3>진도 글자는 얼마나 왔는지를 말해 주지 않습니다</h3><p>진도 G는 \"작업중\"이지만 몇 번째 공정인지 모릅니다. 진도 화면과 작업진행상태 화면의 이름도 서로 다릅니다.</p></div>
+<div class="side i"><span class="tag i">개선</span><h3>현장의 작업 목록도 같은 말로 만듭니다</h3><p>\"냉연 보급 목록\"은 작업 = 냉연, 단계 = 2 편성, 막힌 보류 없음. \"종합판정 보류 현황\"은 품질 보류가 1건 이상. 코드 목록을 외워서 조건을 거는 일이 없습니다.</p></div></div>'''))
+P.append(pg(16,"p16",'<span class="tag p">문제</span> '+TI("개선"),"문제 대비 개선, 한눈에","앞의 문제 다섯 가지와 개선을 한 줄씩 짝지었습니다.",
+f'''<div class="scroll"><table class="sum"><thead><tr><th>문제</th><th>지금</th><th></th><th>개선</th><th>개선 후</th></tr></thead><tbody>{summ}</tbody></table></div>
+<div class="kpis" style="max-width:none;margin-top:10px"><div class="kpi"><b>56 <span>→</span> 5</b><p>외워야 하는 상태 값</p></div><div class="kpi"><b>발번 <span>→</span> 0</b><p>새 일이 생길 때 만드는 상태 코드</p></div><div class="kpi"><b>+{avail}</b><p>지금은 코드가 없어 보이지 않던 순간(포장 중, 상차 중, 판정 중)이 보입니다</p></div></div>'''))
+P.append(pg(17,"p17",TI("개선"),"자주 나올 질문","현장과 전산에서 먼저 물을 만한 것을 모았습니다.",f'<div class="faq">{faq}</div>'))
+P.append(pg(18,"p18",TI("개선"),"조건, 위험, 도입 순서","코드 대신 표(기준정보)가 중심이 됩니다. 조건과 위험도 거기에 있습니다.",
+f'''<div class="three"><div><h3>갖춰야 할 것</h3><ul><li>작업 표와 여정 구간을 맡는 기준정보 담당</li><li>화면, 배치, 인터페이스가 상태를 직접 고치지 않고 실적만 보내는 구조</li><li>다섯 단계에 안 맞으면 일을 나눈다는 약속</li></ul></div>
+<div><h3>조심할 것</h3><ul><li>작업 이름이 현업의 말과 어긋나면 화면이 낯설어집니다. 이름은 현업과 함께 정합니다</li><li>옛 코드를 계산하는 규칙을 이행 기간에 날마다 맞춰 봅니다</li><li>여정 구간이 틀리면 코일이 엉뚱한 일로 갑니다. 지난 이력으로 미리 돌려 봅니다</li></ul></div>
+<div><h3>정해 주실 것</h3><ul><li>작업 목록 초안 17종이 맞습니까</li><li>보류마다 어디서 막습니까</li><li>단계를 넘기는 실적은 무엇입니까 (스케줄편성, 보급, 투입, 작업완료 등)</li></ul></div></div>
+<h3>도입 순서</h3><ol class="phases"><li><b>1 맞춰 보기</b><p>현업과 작업 목록, 다섯 단계를 10쪽의 표로 하나씩 확인합니다</p></li><li><b>2 나란히 보기</b><p>새 표시와 옛 코드를 함께 보여주며 차이를 0으로 만듭니다</p></li><li class="on"><b>3 바꾸기</b><p>규칙에 어긋난 변경을 처음에는 기록만, 다음에는 경고, 마지막에 막습니다</p></li></ol>
+<p class="cap">작업 이름, 단계 이름, 보류를 막는 자리는 모두 제안입니다. 공정 이름(산세, 냉연, 소둔)은 예시이고 실제 공정 코드를 씁니다. 숫자의 근거는 도식 모음(coil-status-diagrams.html), 정의와 코드별 대응표는 docs/coil-status-journey-model.md에 있습니다.</p>'''))
+
 css=open('style.css',encoding='utf-8').read()+open('proposal.css',encoding='utf-8').read()
+js=open('proposal.js',encoding='utf-8').read()
 page=f'''<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -54,111 +231,16 @@ page=f'''<!DOCTYPE html>
   <div class="wrap">
     <p class="eyebrow">MES 재구축 · 진도코드와 작업진행상태</p>
     <h1>코일 상태 개선 제안</h1>
-    <p class="lede">지금의 문제를 한 페이지로 요약하고, 문제마다 개선점을 짝지어 보여준다. 숫자의 근거와 상세 분석은 <a href="coil-status-diagrams.html">도식 모음</a>에 있다.</p>
+    <p class="lede">앞의 다섯 쪽은 지금의 문제를 한 쪽에 하나씩 보여줍니다. 6쪽부터는 개선안을 쉬운 말로 차례차례 설명합니다.</p>
+    <div class="idx">{idx}</div>
   </div>
 </header>
-<nav class="pnav" aria-label="페이지"><div class="wrap">{nav}</div></nav>
+<nav class="pnav" aria-label="쪽"><div class="wrap">{nav}</div></nav>
 <main class="wrap">
-
-<section class="pg" id="p1">
-  <div class="pgh"><span class="pgn">1</span><div><span class="tag p">문제</span><h2>상태 코드 한 칸에 모든 것을 담았다</h2><p>진도코드 22개와 작업진행상태 56개, 현업 흐름도를 세어서 나온 다섯 가지다.</p></div></div>
-  <div class="p5">
-    <div class="pc"><span class="no">문제 ①</span><h3>코드에 다른 정보가 섞여 있다</h3><div class="big">38<i>/ 56</i></div><div class="viz"><div class="sbar"><span class="a" style="width:32%">18</span><span class="b" style="width:68%">38</span></div></div><p>진행 단계만 말하는 코드는 18개다. 나머지에는 보류, 판정, 장소, 차량, 매출이 함께 들어 있다.</p></div>
-    <div class="pc"><span class="no">문제 ②</span><h3>새 프로세스마다 코드를 발번한다</h3><div class="big">3<i>글자 남음</i></div><div class="viz"><div class="mini-al">{mini_al}</div></div><p>알파벳 22개를 썼다. 둘째 자리 숫자에도 규칙이 없어 "2"의 뜻이 11가지다.</p></div>
-    <div class="pc"><span class="no">문제 ③</span><h3>보류가 가려지고 늦게 드러난다</h3><div class="big">1<i>건만 저장</i></div><div class="viz"><div class="mini-st">{mini_st}</div></div><p>보류 코드는 L과 N 두 곳뿐이다. 원자재 성분 문제도 제품 종합판정(L)에서야 코일을 멈춘다.</p></div>
-    <div class="pc"><span class="no">문제 ④</span><h3>흐름의 규칙이 프로그램 속에 있다</h3><div class="big">21<i>/ 55</i></div><div class="viz"><svg viewBox="0 0 200 54" width="100%" height="54" role="img" aria-label="출구가 없는 상태"><rect x="2" y="13" width="62" height="28" rx="6" fill="var(--sheet)" stroke="var(--line-strong)"/><text x="33" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" font-family="var(--mono)">B4</text><line x1="64" y1="27" x2="128" y2="27" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3"/><circle cx="150" cy="27" r="17" fill="none" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3"/><text x="150" y="33" text-anchor="middle" font-size="18" font-weight="700" fill="var(--warn)">?</text></svg></div><p>흐름도에서 나가는 화살표가 없는 코드다. 다음에 어디로 가는지 마스터에도 그림에도 없다.</p></div>
-    <div class="pc"><span class="no">문제 ⑤</span><h3>같은 코드가 화면마다 다른 말을 한다</h3><div class="big">3<i>/ 11 쌍</i></div><div class="viz"><div class="neq"><b>D</b> 원자재 작업대기<em>≠</em><b>D1</b> 불출대상<br><b>K</b> 제품 입고대기<em>≠</em><b>K1</b> 야드이송 대상</div></div><p>뜻이 같은 진도·작업진행상태 쌍 가운데 이름이 같은 것이다. 순차는 56개 중 1개만 입력돼 있다.</p></div>
-  </div>
-  <div class="root">
-    <div><h4>원인은 하나</h4><p class="one">코드 한 칸에 <mark>단계 + 속성 + 보류 + 결과</mark>를 담았고, 그 코드값에 <mark>순서와 계층</mark>까지 담았다.</p></div>
-    <div><h4>그래서 생기는 일</h4><ul><li>새 프로세스 = 코드 발번 + 프로그램 수정</li><li>품질 보류가 빠지거나 늦게 걸린다</li><li>화면과 재고 집계가 서로 맞지 않는다</li></ul></div>
-  </div>
-</section>
-
-<section class="pg" id="p2">
-  <div class="pgh"><span class="pgn">2</span><div><span class="tag i">개선의 핵심</span><h2>상태 코드를 발번하지 않는 구조로 바꾼다</h2><p>코드를 다시 정리하는 것이 아니라, 코드가 늘어날 이유를 없앤다.</p></div></div>
-  <p class="motto">글자는 <b>하는 일</b>, 숫자는 <b>그 일의 진행</b>.<br>숫자의 뜻은 어디서나 같다.</p>
-  <div class="vs">
-    <div class="side p"><span class="tag p">지금</span><h3>숫자는 글자에 딸려 있고, 글자마다 뜻이 다르다</h3><p>둘째 자리 "2"가 뜻하는 것 11가지:</p><div class="twos">{twos}</div><p>그래서 코드를 하나 만들 때마다 뜻을 새로 정하고, 56개를 외워야 한다.</p></div>
-    <div class="side i"><span class="tag i">개선</span><h3>숫자는 다섯 개로 고정하고, 모든 일이 같이 쓴다</h3><div class="ph5">{ph5}</div><div class="eqs"><span><b>냉연 3</b> 냉연 준비</span><span><b>상차 3</b> 상차 준비</span><span><b>외주가공 4</b> 외주 진행</span><span><b>종합판정 1</b> 판정 대기</span></div><p>"하는 일"은 공정 코드처럼 마스터 데이터로 관리한다. 새 일이 생겨도 숫자는 그대로다.</p></div>
-  </div>
-  <div class="q3">
-    <div class="s"><small>질문 1</small><h4>무슨 일 차례인가</h4><p>작업. 입고, 판정, 각 공정, 포장, 상차 같은 일의 종류.</p><span class="fix">마스터 데이터</span></div>
-    <div class="s"><small>질문 2</small><h4>그 일이 어디까지 됐나</h4><p>진행 단계. 대기, 편성, 준비, 진행, 마감.</p><span class="fix">5개로 영구 고정</span></div>
-    <div class="h"><small>질문 3</small><h4>무엇이 막고 있나</h4><p>보류. 건마다 따로 걸리고 따로 풀린다.</p><span class="fix">코일 1 : 보류 N</span></div>
-    <div class="a"><small>코일의 사실</small><h4>무엇이고 어디에 있나</h4><p>물품형태, 위치, 품질, 재고 구분, 매출 상태.</p><span class="fix">속성</span></div>
-  </div>
-</section>
-
-<section class="pg" id="p3">
-  <div class="pgh"><span class="pgn">3</span><div><span class="tag p">문제 ①</span> <span class="tag i">개선</span><h2>섞인 정보 → 질문마다 자리 하나</h2><p>코드 하나가 답하던 여러 질문을 나눠 놓는다. 왼쪽이 지금의 코드, 오른쪽이 개선 후의 표현이다.</p></div></div>
-  <div class="vs">
-    <div class="side p"><span class="tag p">지금</span><h3>코드 56개 중 38개에 13종류의 정보가 섞여 있다</h3><p>정보 종류별로 그것을 담고 있는 코드 수 (한 코드가 두 종류를 담은 경우 9개 포함):</p><div class="kbs"><div class="kb"><span>보류</span><i style="width:84%"></i><b>12</b></div><div class="kb"><span>판정 유형</span><i style="width:49%"></i><b>7</b></div><div class="kb"><span>장소</span><i style="width:49%"></i><b>7</b></div><div class="kb"><span>품질 결과</span><i style="width:28%"></i><b>4</b></div><div class="kb"><span>설비 위치</span><i style="width:28%"></i><b>4</b></div><div class="kb"><span>그 밖 8종류</span><i style="width:91%"></i><b>13</b></div></div><p>값이 하나 늘면 코드가 곱으로 는다. 위탁임가공 입고대기가 제품(U3)·반제품(U4)으로 갈린 것이 그 예다.</p></div>
-    <div class="side i"><span class="tag i">개선</span><h3>같은 코드를 풀어 쓰면</h3>{ex}</div>
-  </div>
-  <p class="res">작업과 단계는 "어디까지 왔나"만 말한다. 보류, 장소, 물품형태가 바뀌어도 작업과 단계는 그대로다.</p>
-</section>
-
-<section class="pg" id="p4">
-  <div class="pgh"><span class="pgn">4</span><div><span class="tag p">문제 ②</span> <span class="tag i">개선</span><h2>코드 발번 → 작업 × 단계 격자</h2><p>지금의 코드 56개를 격자에 놓았다. 세로는 작업(마스터 데이터), 가로는 고정된 다섯 단계다. 칸 안의 글자가 그 자리에 해당하는 지금의 코드다.</p></div></div>
-  {fig(grid,"생산 공정은 한 줄로 그렸지만 실제로는 산세, 냉연, 소둔처럼 공정마다 한 줄이다. 공정이 늘어도 가로 다섯 칸은 그대로다.")}
-  <h3>새 프로세스가 생기면</h3>
-  <div class="scroll"><table class="np"><thead><tr><th>생긴 일</th><th>지금 해야 하는 일</th><th>개선 후 해야 하는 일</th></tr></thead><tbody>{np}</tbody></table></div>
-  <p class="res">늘어나는 것은 마스터 데이터의 행이다. 상태 코드와 전이 규칙은 늘지 않는다.</p>
-</section>
-
-<section class="pg" id="p5">
-  <div class="pgh"><span class="pgn">5</span><div><span class="tag p">문제 ③</span> <span class="tag i">개선</span><h2>가려지는 보류 → 건별 보류와 게이트</h2><p>보류를 상태 값에서 떼어 낸다. 코일은 제 자리(작업·단계)를 그대로 갖고, 보류는 그 위에 건별로 붙는다.</p></div></div>
-  {fig(dp.holds(),"같은 코일의 하루. 위는 지금, 아래는 개선 후.")}
-  <h3>게이트: 보류가 막는 자리를 정한다</h3>
-  <p class="sub">보류는 코일을 그 자리에 세우지 않는다. 보류마다 정해 둔 작업 앞에서만 막는다. 그 전까지는 일이 계속된다.</p>
-  <div class="gates">
-    <div><b>원자재 성분 미입력</b><p>지금: 제품 종합판정에서야 멈춤 (LA)</p><p>개선: 입고 때 걸고 <code>게이트 = 불출</code>. 투입 전에 해결하게 한다</p></div>
-    <div><b>재질 시험중</b><p>지금: 종판보류 LD</p><p>개선: <code>게이트 = 출하지시</code>. 포장과 야드이송은 계속한다</p></div>
-    <div><b>출하 보류</b><p>지금: N1에서만 걸 수 있음 (N3)</p><p>개선: 어느 작업에서나 걸고 <code>게이트 = 상차</code></p></div>
-    <div><b>여신 보류</b><p>지금: 표현할 코드 없음</p><p>개선: <code>게이트 = 출문</code>. 상차까지는 진행한다</p></div>
-  </div>
-  <p class="res">보류를 걸어도 코일의 자리가 지워지지 않는다. 풀리면 하던 일이 그대로 이어진다.</p>
-</section>
-
-<section class="pg" id="p6">
-  <div class="pgh"><span class="pgn">6</span><div><span class="tag p">문제 ④</span> <span class="tag i">개선</span><h2>프로그램 속의 흐름 → 데이터로 놓인 여정</h2><p>코일마다 거쳐 갈 작업의 줄(여정)을 갖는다. 다음에 어디로 가는지는 프로그램이 아니라 여정에 적혀 있다.</p></div></div>
-  {fig(dp.journey())}
-  <h3>예외는 세 가지 동작으로 처리한다</h3>
-  {fig(dp.moves())}
-  <p class="res">출구 없는 상태가 생기지 않는다. 여정의 마지막 작업이 끝나면 종료이고, 그 전에는 항상 다음 작업이 있다.</p>
-</section>
-
-<section class="pg" id="p7">
-  <div class="pgh"><span class="pgn">7</span><div><span class="tag p">문제 ⑤</span> <span class="tag i">개선</span><h2>외워야 하는 코드 → 읽히는 화면</h2><p>진도는 글자가 아니라 여정 위의 위치로, 작업진행상태는 다섯 칸짜리 점으로 보인다. 아래는 코일 목록 화면의 예시다(코일번호는 가상).</p></div></div>
-  <div class="scroll"><div class="mock"><div class="hd"><span>코일</span><span>형태</span><span>여정 (지나온 작업 · 지금 · 남은 작업)</span><span>지금 하는 일 · 단계</span><span>보류 · 표시</span><span>위치</span><span>옛 코드</span></div>{mock}</div></div>
-  <div class="vs" style="margin-top:14px">
-    <div class="side p"><span class="tag p">지금</span><h3>진도 글자는 얼마나 왔는지를 말해 주지 않는다</h3><p>진도 G는 "작업중"이지만 몇 번째 공정인지 모른다. 진도 화면과 작업진행상태 화면의 이름도 서로 다르다.</p></div>
-    <div class="side i"><span class="tag i">개선</span><h3>진도가 실제 진도율이 된다</h3><p>여정 14칸 중 7번째처럼 위치가 숫자로 나온다. 작업별·단계별 체류 시간도 같은 데이터에서 나온다. 옛 코드는 이행 기간 동안 계산해서 함께 보여준다.</p></div>
-  </div>
-</section>
-
-<section class="pg" id="p8">
-  <div class="pgh"><span class="pgn">8</span><div><span class="tag p">문제</span> <span class="tag i">개선</span><h2>문제 대비 개선, 한눈에</h2></div></div>
-  <div class="scroll"><table class="sum"><thead><tr><th>문제</th><th>지금</th><th></th><th>개선</th><th>개선 후</th></tr></thead><tbody>{summ}</tbody></table></div>
-  <div class="kpis" style="max-width:none;margin-top:10px">
-    <div class="kpi"><b>56 <span>→</span> 5</b><p>외워야 하는 상태 값. 다섯 단계는 늘지 않는다</p></div>
-    <div class="kpi"><b>발번 <span>→</span> 0</b><p>새 공정, 새 절차, 새 검사항목, 새 장소에 필요한 새 상태 코드</p></div>
-    <div class="kpi"><b>+{avail}</b><p>지금은 코드가 없어 보이지 않던 순간(포장 중, 상차 중, 판정 중 등)이 그냥 보인다</p></div>
-  </div>
-</section>
-
-<section class="pg" id="p9">
-  <div class="pgh"><span class="pgn">9</span><div><span class="tag i">조건과 결정</span><h2>이 구조가 성립하려면</h2><p>코드 대신 마스터 데이터가 중심이 되므로, 조건과 위험도 거기에 있다.</p></div></div>
-  <div class="three">
-    <div><h3>전제</h3><ul><li>작업과 여정 구간을 관리하는 기준정보 담당이 있어야 한다</li><li>모든 화면, 배치, 인터페이스가 상태를 직접 고치지 않고 이벤트를 보낸다</li><li>다섯 단계에 맞지 않는 일은 단계를 늘리지 않고 작업을 나눈다</li></ul></div>
-    <div><h3>위험</h3><ul><li>현업이 쓰는 일의 이름과 작업 마스터가 어긋나면 화면이 낯설어진다. 작업 목록은 현업과 함께 정한다</li><li>옛 코드로 되돌려 보여주는 규칙이 단순 대응보다 많다. 이행 기간에 날마다 대조한다</li><li>여정 구간 템플릿이 틀리면 코일이 엉뚱한 작업으로 간다. 적용 전에 지난 이력으로 돌려 본다</li></ul></div>
-    <div><h3>결정할 것</h3><ul><li>작업 목록 초안(입고·판정·공정·포장·출하 약 17종)의 확정</li><li>보류 종류별 기본 게이트</li><li>단계 전환을 일으키는 실적 이벤트(스케줄편성, 보급, 투입, 작업완료 등)의 표준</li><li>앞서 만든 스텝 24개 안을 화면 표시용 이름으로 남길지</li></ul></div>
-  </div>
-  <p class="cap" style="padding-top:14px">개선안의 작업 이름, 단계 이름, 게이트 값은 모두 제안이다. 공정 이름(산세, 냉연, 소둔)은 예시이고 실제 공정 코드를 쓴다. 코드별 대응과 근거 숫자는 도식 모음(coil-status-diagrams.html)과 docs/coil-status-journey-model.md에 있다.</p>
-</section>
-
+{"".join(P)}
 </main>
+<script>const CONV={json.dumps(conv,ensure_ascii=False)};
+{js}</script>
 </body>
 </html>'''
 out=os.path.join(HERE,'..','..','coil-status-proposal.html')
