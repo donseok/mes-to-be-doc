@@ -167,3 +167,5 @@ table.walk{border-collapse:collapse;width:100%;min-width:900px;font-size:13.5px}
 .keys.o3>div{background:var(--o3bg);border-color:var(--o3)} .side.o3{background:var(--o3bg)}
 .dg .n.o3{fill:var(--o3bg);stroke:var(--o3)} .dg .hv1.c{fill:var(--o3)}
 .dg .ln.a3{stroke:var(--o3)} .dg .tla3{font-size:12.5px;font-weight:700;fill:var(--o3)}
+
+.al.o{background:var(--band);color:var(--muted);text-decoration:line-through;border:1px solid var(--line-strong)}

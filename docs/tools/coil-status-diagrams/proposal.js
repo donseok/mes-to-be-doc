@@ -9,7 +9,7 @@
     document.querySelectorAll(".lc.on").forEach(function(b){b.classList.remove("on");b.setAttribute("aria-pressed","false");});
     var b=document.getElementById("lc-"+c); if(b){b.classList.add("on");b.setAttribute("aria-pressed","true");}
     box.textContent="";
-    box.appendChild(el("p","dl","지금의 코드"));
+    box.appendChild(el("p","dl","옛 코드"));
     var h=el("div","dh"); h.appendChild(el("b",null,c)); h.appendChild(el("span",null,d.n)); box.appendChild(h);
     box.appendChild(el("div","darrow","↓ 개선안에서는"));
     box.appendChild(chip("op","작업",d.o));

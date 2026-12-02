@@ -5,7 +5,7 @@ from diagrams_asis import CODES, _cols, LX, CW
 
 def sysmap():
     s=S("sm",1250,430,"진도코드와 작업진행상태를 쓰는 시스템")
-    s.node("mes",455,150,340,130,["MES · 코일 상태","진도코드 22개","작업진행상태 56개"],"step")
+    s.node("mes",455,150,340,130,["MES · 코일 상태","진도코드 22개","작업진행상태 56개"],"endn")
     def ext(k,x,y,t,sub,cls="lwht"): s.node(k,x,y,270,96,[t]+sub,cls)
     ext("erp",40,36,"SAP ERP",["재고 · 영업 진도 조회 (추정)","S/4HANA 전환 예정"])
     ext("scr",40,300,"MES 화면 · 리포트",["조회 조건 · 정렬 · 집계","재구축 때 어차피 새로 만듦"],"ghost")
@@ -15,13 +15,13 @@ def sysmap():
     s.elbow("mes","l","scr","r",[(380,215),(380,348)],cls="soft dash")
     s.elbow("mes","r","lg","l",[(870,215),(870,84)],both=True); s.text(1075,152,"일부 사용 (주고받는 방향 미확인)","tl","middle")
     s.elbow("mes","r","ct","l",[(870,215),(870,348)],both=True); s.text(1075,290,"일부 사용 (주고받는 방향 미확인)","tl","middle")
-    s.text(625,330,"쓰는 방식에 따라 고칠 때의 위험이 다릅니다","th","middle")
+    s.text(625,330,"쓰는 방식에 따라 고칠 때의 위험이 다릅니다 (시스템별 방식은 조사 뒤 표시)","th","middle")
     for i,(t,sub,cls) in enumerate([("보여 주기만","위험 낮음","step"),("값을 보고 판단","위험 중간","hold"),("값을 보내 옴","위험 높음","warnb")]):
         s.node(f"u{i}",455+i*116,346,108,52,[t,sub],cls,code=False)
     return s.out()
 
 ERPG="ABCDEFGHIJKLMNPQRSTUWZ"
-LOG=["D1","F1","K1","P1","Q1","R1","R2","S1","T1","T2","U1","U2","U3","U4","W1","W2"]
+LOG=["D1","F1","K1","N1","N2","N3","P1","Q1","R1","R2","S1","T1","T2","U1","U2","U3","U4","W1","W2"]
 CTL=["E1","F1","G1","G2","G3","H1","H2","H3","H4","J1"]
 def usemap():
     RH=30; y0=58
@@ -35,7 +35,7 @@ def usemap():
     for ch in ERPG:
         n=sum(1 for c in CODES if c[0]==ch)
         s.raw(f'<rect class="n attr" x="{LX+i*CW+2.5}" y="{y+6}" width="{n*CW-5}" height="{RH-12}" rx="3"/>'); i+=n
-    y=row(1,"물류 L2 (추정)","16")
+    y=row(1,"물류 L2 (추정)","19")
     for c in LOG: s.raw(f'<rect class="n hold est" x="{LX+CODES.index(c)*CW+2.5}" y="{y+6}" width="{CW-5}" height="{RH-12}" rx="3"/>')
     y=row(2,"제어 L2 (추정)","10")
     for c in CTL: s.raw(f'<rect class="n warnb est" x="{LX+CODES.index(c)*CW+2.5}" y="{y+6}" width="{CW-5}" height="{RH-12}" rx="3"/>')
@@ -45,8 +45,8 @@ def usemap():
         xa=LX+CODES.index(a)*CW+2; xb=LX+(CODES.index(b)+1)*CW-2
         s.raw(f'<polyline class="a soft" points="{xa},{yb-8} {xa},{yb} {xb},{yb} {xb},{yb-8}"/>',"back")
         s.text((xa+xb)/2,yb+18,t,"tl","middle"); s.text((xa+xb)/2,yb+34,sub,"tl2","middle")
-    bundle("A1","D1","입고 · 판정","바깥은 ERP만"); bundle("E1","J1","공정","제어 L2 · 물류 L2"); bundle("L1","LW","품질 보류","ERP에는 L 한 글자"); bundle("N1","Z1","출하 · 이송","물류 L2")
-    s.text(20,yb+70,"ERP는 진도 한 글자만 받으므로, 같은 글자 안에서 작업진행상태가 바뀌어도 영향이 없습니다. L2 두 줄은 코드 이름으로 짐작한 것입니다.","tn")
+    bundle("A1","C3","묶음 2 · 입고 · 판정","바깥은 ERP만"); bundle("D1","K1","묶음 4 · 공정","제어 L2 · 물류 L2"); bundle("L1","LW","묶음 1 · 보류","ERP에는 L 한 글자 (N3은 N)"); bundle("M1","Z1","묶음 3 · 출하 · 이송","물류 L2")
+    s.text(20,yb+70,"같은 글자 안에서 작업진행상태가 바뀌어도 ERP가 받는 진도 글자는 그대로입니다. L2 두 줄은 코드 이름으로 짐작한 것입니다.","tn")
     return s.out()
 
 def contract():
@@ -65,23 +65,22 @@ def contract():
 
 def opt1():
     s=S("o1",1250,340,"1안: 코드는 그대로 두고 옆에 덧붙인다")
-    s.text(30,26,"코일 한 줄","th")
+    s.text(30,26,"코일 한 줄","th"); s.text(112,26,"앞의 두 칸은 그대로 저장하고 그대로 보냅니다","tl2")
     x=30
-    for k,(t,v,cls,w) in enumerate([("PRG_CD","G","endn",110),("WK_PRG_STS","G1","endn",130)]):
+    for k,(t,v,cls,w) in enumerate([("진도코드","G","endn",110),("작업진행상태","G1","endn",130)]):
         s.node(f"k{k}",x,40,w,64,[t,v],cls); x+=w+6
-    s.text(30+123,122,"그대로 저장, 그대로 송신","tl2","middle")
     x+=24; xa=x
     for k,(t,v) in enumerate([("현공정","냉연"),("물품형태","반제품"),("위치","냉연 입측"),("통관 · 용도 · 매출","각자 한 칸"),("종료사유","(진행 중)")]):
         w=150 if k!=3 else 170
         s.node(f"a{k}",x,40,w,64,[t,v],"step new",code=False); x+=w+6
-    s.text((xa+x)/2,124,"새로 덧붙이는 칸. 이 정보는 앞으로 코드로 만들지 않습니다","tll","middle")
+    s.text((xa+x)/2,124,"새로 덧붙이는 코일 정보 칸. 이 정보는 앞으로 코드로 만들지 않습니다","tll","middle")
     for k,(t,sub,cls) in enumerate([("보류 표","코일 1 : 보류 여러 건","hold"),("전이 표","코드 56개의 다음 갈 곳","step"),("이력","누가 언제 무엇을","ghost")]):
-        s.node(f"t{k}",30+k*250,190,220,70,[t,sub],cls); s.arrow([(30+k*250+110,150),(30+k*250+110,190)],cls="soft dash")
-    s.raw('<line class="a soft dash" x1="140" y1="150" x2="640" y2="150"/><line class="a soft dash" x1="150" y1="130" x2="150" y2="150"/>',"back")
+        s.node(f"t{k}",30+k*250,190,220,70,[t,sub],cls); s.arrow([(30+k*250+110,150),(30+k*250+110,190)],cls="soft dash",head=False)
+    s.raw('<line class="a soft dash" x1="140" y1="150" x2="640" y2="150"/><line class="a soft dash" x1="291" y1="104" x2="291" y2="150"/>',"back")
     s.text(830,180,"지키는 약속 세 가지","th")
-    for k,t in enumerate(["1  진도코드 22글자는 건드리지 않습니다","2  새 단계는 작업진행상태로만 더합니다","3  장소 · 품질 · 보류는 코드로 만들지 않습니다"]):
+    for k,t in enumerate(["1  진도코드 22글자는 건드리지 않습니다","2  새 대기 지점은 작업진행상태에만 더합니다","3  장소 · 품질 · 보류는 코드로 만들지 않습니다"]):
         s.node(f"r{k}",830,194+k*46,390,38,[t],"lwht",code=False)
-    s.text(30,300,"보류 코드(L2, LA~LW, N3)는 보류 표에서 대표 한 건을 골라 계산합니다. 바깥에는 지금과 같은 값이 나갑니다.","tn")
+    s.text(30,300,"보류 코드 12개(L2, LA~LW, N3)는 보류 표에서 대표 한 건을 골라 계산합니다. 지금 규칙을 조사해 같은 값이 나가게 맞춥니다.","tn")
     return s.out()
 
 def _pie(cx,cy,r,f,cls):
@@ -129,13 +128,13 @@ def scen(opt):
     return s.out()
 
 def translate():
-    R=[("냉연 · 3 준비","","G1","제어 L2 · 물류 L2 · ERP(G)","여러 작업이 한 코드로"),
-       ("소둔 · 3 준비","","G1","제어 L2 · 물류 L2 · ERP(G)","여러 작업이 한 코드로"),
+    R=[("냉연 · 3 준비","","G1","제어 L2 · ERP(G)","여러 작업이 한 코드로"),
+       ("소둔 · 3 준비","","G1","제어 L2 · ERP(G)","여러 작업이 한 코드로"),
        ("종합판정 · 1 대기","보류 2건","LD","ERP(L)","보류 여러 건 → 대표 한 건"),
-       ("포장 · 4 진행","","J1","ERP(J)","옛 코드가 없던 순간 → 직전 코드"),
+       ("포장 · 4 진행","","J1","제어 L2 · ERP(J)","옛 코드가 없던 순간 → 직전 코드"),
        ("출하전검사 · 1 대기","새 작업","N1","물류 L2 · ERP(N)","새 작업 → 가장 가까운 코드")]
     s=S("tr",1250,60+len(R)*58,"2안에서 바깥으로 나가는 값을 계산하는 예")
-    s.text(140,26,"안쪽 (작업 · 단계)","th","middle"); s.text(520,26,"변환 표","th","middle"); s.text(700,26,"나가는 값","th","middle"); s.text(900,26,"받는 곳","th","middle"); s.text(1120,26,"변환의 종류","th","middle")
+    s.text(140,26,"안쪽 (작업 · 단계)","th","middle"); s.text(520,26,"변환 표","th","middle"); s.text(700,26,"나가는 값","th","middle"); s.text(900,26,"받는 곳 (L2는 추정)","th","middle"); s.text(1120,26,"변환의 종류","th","middle")
     for i,(a,b,c,d,k) in enumerate(R):
         y=42+i*58
         s.node(f"a{i}",30,y,220,40,[a],"step",code=False)
