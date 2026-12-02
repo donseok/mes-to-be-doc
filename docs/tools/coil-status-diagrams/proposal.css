@@ -169,3 +169,6 @@ table.walk{border-collapse:collapse;width:100%;min-width:900px;font-size:13.5px}
 .dg .ln.a3{stroke:var(--o3)} .dg .tla3{font-size:12.5px;font-weight:700;fill:var(--o3)}
 
 .al.o{background:var(--band);color:var(--muted);text-decoration:line-through;border:1px solid var(--line-strong)}
+
+/* v5: 진도코드의 자리 */
+.dg .bign{font:700 24px var(--mono);fill:var(--warn)}
